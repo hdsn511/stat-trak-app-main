@@ -138,3 +138,22 @@ describe('sqlValidator — LIMIT injection', () => {
     if (result.ok) expect(result.rewritten).toMatch(/LIMIT\s+10/i)
   })
 })
+
+describe('validateSql sq_* views', () => {
+  it('allows sq_nba_game_log', async () => {
+    const r = await validateSql('SELECT pts FROM sq_nba_game_log WHERE player_id = 1 LIMIT 5')
+    expect(r.ok).toBe(true)
+  })
+
+  it('allows every sq_* view', async () => {
+    for (const v of ['sq_nfl_game_log', 'sq_nhl_game_log', 'sq_mlb_game_log', 'sq_team_results',
+      'sq_prop_lines', 'sq_nba_opp_defense', 'sq_player_status']) {
+      expect((await validateSql(`SELECT * FROM ${v} LIMIT 1`)).ok).toBe(true)
+    }
+  })
+
+  it('rejects sportquery_feedback', async () => {
+    const r = await validateSql('SELECT * FROM sportquery_feedback')
+    expect(r.ok).toBe(false)
+  })
+})

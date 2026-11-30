@@ -61,6 +61,19 @@ const ALLOWED_TABLES = new Set([
   'nfl_trends',
   'nhl_player_stats',
   'nhl_trends',
+  'game_odds',
+  'espn_prop_lines',
+  'team_position_allowed',
+  'team_defense_rolling',
+  // Curated semantic views (migrations/2026-11-30-sportquery-agent.sql).
+  'sq_nba_game_log',
+  'sq_nfl_game_log',
+  'sq_nhl_game_log',
+  'sq_mlb_game_log',
+  'sq_team_results',
+  'sq_prop_lines',
+  'sq_nba_opp_defense',
+  'sq_player_status',
 ])
 
 /**

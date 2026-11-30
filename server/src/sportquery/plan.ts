@@ -75,7 +75,13 @@ function coerce(p: Plan, ctx: ResolvedContext): Plan {
   return { ...p, intent: 'freeform', playbook: null, needsSql: true }
 }
 
-export async function planTurn(text: string, ctx: ResolvedContext, history: string[], deps: PlanDeps): Promise<Plan> {
+export async function planTurn(
+  text: string,
+  ctx: ResolvedContext,
+  history: string[],
+  deps: PlanDeps,
+  prevPlan: Plan | null = null
+): Promise<Plan> {
   const base = { stat: ctx.stat, line: ctx.line, window: null }
 
   if (ctx.ambiguity) return { intent: 'chat', playbook: null, ...base, needsSql: false, reply: ctx.ambiguity.prompt }
@@ -84,6 +90,10 @@ export async function planTurn(text: string, ctx: ResolvedContext, history: stri
   const pb = propPlaybook(ctx)
   const sameLeague = ctx.players.every((p) => p.league === ctx.league)
   if (pb && ctx.stat && ctx.players.length >= 1 && ctx.players.length <= 3 && sameLeague && (ctx.line !== null || PROP_WORDS.test(text))) {
+    return { intent: 'prop_research', playbook: pb, ...base, needsSql: false }
+  }
+  // "what about his rebounds" after a prop question is still prop research.
+  if (pb && ctx.stat && prevPlan?.intent === 'prop_research' && ctx.players.length >= 1 && ctx.players.length <= 3 && sameLeague) {
     return { intent: 'prop_research', playbook: pb, ...base, needsSql: false }
   }
   if (STREAK_WORDS.test(text) && (ctx.league === 'nba' || ctx.league === 'nfl')) {

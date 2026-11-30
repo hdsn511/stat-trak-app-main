@@ -36,6 +36,15 @@ const SCHEMA = {
   },
 }
 
+export interface FreeformResult {
+  rows: Record<string, unknown>[]
+  sql: string | null
+  /** Internal failure (validator/SQL error). Logged, never shown verbatim. */
+  error: string | null
+  /** The model's own explanation of why the data can't answer this; user-facing. */
+  declined?: string
+}
+
 export interface FreeformDeps {
   chat: typeof chatJson
   usage: LlmUsage
@@ -64,7 +73,7 @@ export async function runFreeform(
   ctx: ResolvedContext,
   plan: Plan,
   deps: FreeformDeps
-): Promise<{ rows: Record<string, unknown>[]; sql: string | null; error: string | null }> {
+): Promise<FreeformResult> {
   const examples = await deps.examples(text, ctx.league)
   const exampleText = examples.length
     ? `\n\nSIMILAR APPROVED EXAMPLES:\n${examples.map((e) => `Q: ${e.question}\nSQL: ${e.sql}`).join('\n\n')}`
@@ -85,7 +94,7 @@ export async function runFreeform(
       usage: deps.usage,
       maxTokens: 2500,
     })
-    if (!out.sql) return { rows: [], sql: null, error: out.reason || 'The data cannot answer this question.' }
+    if (!out.sql) return { rows: [], sql: null, error: null, declined: out.reason || 'The data cannot answer this question.' }
 
     let problem: string
     const v = await deps.validate(out.sql)

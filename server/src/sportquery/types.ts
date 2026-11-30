@@ -83,6 +83,9 @@ export interface Trace {
   sqlAttempts: { sql: string; error?: string; rows: number }[]
   playbook?: string
   verifier?: { ok: boolean; ungrounded: string[]; regenerated: boolean; fallback: boolean }
+  /** Persisted so a reopened session can redraw its factor cards. */
+  factors?: FactorBundle[]
+  intent?: Intent
   llmCalls: number
   promptTokens: number
   completionTokens: number
@@ -97,7 +100,7 @@ export type TurnEvent =
       type: 'results'
       rows: Record<string, unknown>[]
       shape: string
-      factors: FactorBundle | null
+      factors: FactorBundle[]
       disambiguation: { prompt: string; candidates: string[] } | null
       followUps: string[]
       notice: string | null

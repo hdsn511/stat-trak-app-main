@@ -87,6 +87,6 @@ describe('runFreeform', () => {
     const run = vi.fn()
     const out = await runFreeform('q', emptyContext(), plan, base(chat, run))
     expect(chat).toHaveBeenCalledTimes(1)
-    expect(out).toEqual({ rows: [], sql: null, error: 'needs salary data we do not have' })
+    expect(out).toEqual({ rows: [], sql: null, error: null, declined: 'needs salary data we do not have' })
   })
 })

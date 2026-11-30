@@ -41,6 +41,14 @@ describe('planTurn', () => {
     expect(plan).toMatchObject({ intent: 'prop_research', playbook: 'nba_prop' })
   })
 
+  it('a follow-up to prop research stays on the playbook', async () => {
+    const chat = vi.fn()
+    const prev = { intent: 'prop_research' as const, playbook: 'nba_prop' as const, stat: 'pts', line: 30.5, window: null, needsSql: false }
+    const plan = await planTurn('what about his rebounds', ctx({ league: 'nba', players: [luka], stat: 'reb' }), [], { chat, usage: usage() }, prev)
+    expect(plan).toMatchObject({ intent: 'prop_research', playbook: 'nba_prop', stat: 'reb' })
+    expect(chat).not.toHaveBeenCalled()
+  })
+
   it('ambiguity short-circuits', async () => {
     const chat = vi.fn()
     const plan = await planTurn(

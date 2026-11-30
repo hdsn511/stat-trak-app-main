@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../config/supabaseAdmin'
+import type { Trace } from '../sportquery/types'
 
 export type SessionRow = {
   id: string
@@ -18,6 +19,8 @@ export type MessageRow = {
   /** Rows this turn returned, so reopening the session rehydrates its cards. */
   result_rows: unknown[] | null
   result_shape: string | null
+  /** Pipeline trace (resolved context, plan, attempts, timings, factor bundles). */
+  trace: Trace | null
   created_at: string
 }
 
@@ -26,6 +29,7 @@ export type AppendExtras = {
   resultCount?: number | null
   resultRows?: unknown[] | null
   resultShape?: string | null
+  trace?: Trace | null
 }
 
 export async function createSession(userId: string): Promise<SessionRow> {
@@ -94,6 +98,7 @@ export async function appendMessage(
       // full, and the UI only ever renders the head of the list.
       result_rows: extras.resultRows ? extras.resultRows.slice(0, 50) : null,
       result_shape: extras.resultShape ?? null,
+      trace: extras.trace ?? null,
     })
     .select('*')
     .single()

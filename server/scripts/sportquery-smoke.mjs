@@ -99,10 +99,10 @@ for (const c of CASES) {
     const results = ev.results
     const rows = results?.rows ?? []
     if (ev.error) problems.push(`error event: ${ev.error.error}`)
-    if (!ev.narrative?.token && !ev.narrative) problems.push('no narrative')
+    if (!ev.answer?.text) problems.push('no answer')
     if (!results) problems.push('no results event')
-    if (results?.query_error) problems.push(`query_error: ${results.query_error}`)
-    if (c.expect === 'rows' && rows.length === 0) problems.push('no rows')
+    if (results?.notice) problems.push(`notice: ${results.notice}`)
+    if (c.expect === 'rows' && rows.length === 0 && !(results?.factors ?? []).length) problems.push('no rows or factors')
     const players = rows.filter(isPlayerRow)
     const noTeam = players.filter((r) => !hasTeam(r)).length
     if (noTeam > 0) problems.push(`${noTeam}/${players.length} player rows have no team`)

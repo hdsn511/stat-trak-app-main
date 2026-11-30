@@ -15,6 +15,21 @@ function loadParser(): Promise<ParseFn> {
   return parserPromise
 }
 
+/**
+ * Instantiate the WASM parser ahead of the first question. Called right after
+ * the server starts listening, so a cold container pays for it while idle
+ * rather than inside the user's first SportQuery request. Parsing a trivial
+ * statement forces the module's lazy WASM init, not just the JS import.
+ */
+export async function warmParser(): Promise<void> {
+  try {
+    const parse = await loadParser()
+    await parse('SELECT 1')
+  } catch (err) {
+    console.warn('[sqlValidator] parser prewarm failed', err)
+  }
+}
+
 export type ValidationResult =
   | { ok: true; rewritten: string }
   | { ok: false; reason: string }

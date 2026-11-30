@@ -56,6 +56,19 @@ export async function runReadOnly(sql: string): Promise<RowSet> {
   }
 }
 
+/**
+ * Open the pool's connection ahead of the first question (TLS + Supavisor
+ * handshake). Best-effort: a failure here just means the first query connects.
+ */
+export async function warmPool(): Promise<void> {
+  if (!pool) return
+  try {
+    await runReadOnly('SELECT 1')
+  } catch (err) {
+    console.warn('[sportqueryDB] pool prewarm failed', (err as Error).message)
+  }
+}
+
 export async function shutdownPool(): Promise<void> {
   if (pool) await pool.end()
 }

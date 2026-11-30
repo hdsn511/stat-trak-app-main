@@ -57,6 +57,31 @@ export async function runReadOnly(sql: string): Promise<RowSet> {
 }
 
 /**
+ * Parameterized read-only query, for SQL written by our own code (playbooks).
+ * Same transaction rules as runReadOnly; values are bound, never interpolated.
+ */
+export async function runReadOnlyParams(sql: string, params: unknown[]): Promise<RowSet> {
+  if (!pool) throw new Error('SportQuery DB pool not configured')
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN READ ONLY')
+    await client.query("SET LOCAL statement_timeout = '4s'")
+    const res: QueryResult = await client.query(sql, params)
+    await client.query('COMMIT')
+    return res.rows as RowSet
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK')
+    } catch {
+      /* ignore */
+    }
+    throw err
+  } finally {
+    client.release()
+  }
+}
+
+/**
  * Open the pool's connection ahead of the first question (TLS + Supavisor
  * handshake). Best-effort: a failure here just means the first query connects.
  */

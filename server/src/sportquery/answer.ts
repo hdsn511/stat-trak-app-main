@@ -78,12 +78,16 @@ function propTemplate(b: FactorBundle): string {
   } else {
     lines.push(`**${name}** ${label}: no line found for this game.`)
   }
-  for (const r of rates) if (r.avg !== null) lines.push(`- ${r.label}: ${r.hits !== null ? `${pctText(r.hits, r.games)}, ` : ''}avg ${r.avg} over ${r.games} games`)
+  // The factor card renders every number; the fallback text is only the verdict
+  // plus the two matchup facts most worth reading first.
+  if (line === null) {
+    const l10 = rates.find((r) => r.label === 'L10')
+    if (l10?.avg != null) lines.push(`- avg ${l10.avg} over his last ${l10.games} games`)
+  }
   if (d.vsOpponent?.games) lines.push(`- vs ${d.vsOpponent.opponent}: ${d.vsOpponent.hits !== null ? `${pctText(d.vsOpponent.hits, d.vsOpponent.games)}, ` : ''}avg ${d.vsOpponent.avg}`)
-  if (d.oppDefense?.rank) lines.push(`- ${d.opponent?.abbr ?? 'Opponent'} allows ${d.oppDefense.allowedPerGame} per game to ${d.oppDefense.positionGroup} (rank ${d.oppDefense.rank} of ${d.oppDefense.of})`)
-  for (const t of d.availability?.teammatesOut ?? []) lines.push(`- ${t.name} is ${t.status}${t.withoutGames ? `; without him: avg ${t.withoutAvg} in ${t.withoutGames} games` : ''}`)
+  if (d.oppDefense?.rank) lines.push(`- ${d.opponent?.abbr ?? 'Opponent'} ranks ${d.oppDefense.rank} of ${d.oppDefense.of} against ${d.oppDefense.positionGroup} (${d.oppDefense.allowedPerGame} allowed per game)`)
   if (b.stale.length) lines.push(`- Out of date: ${b.stale.map((k) => `${k} (${(b.asOf[k] ?? '').slice(0, 10)})`).join(', ')}`)
-  return lines.join('\n')
+  return lines.slice(0, 4).join('\n')
 }
 
 function streakTemplate(b: FactorBundle): string {

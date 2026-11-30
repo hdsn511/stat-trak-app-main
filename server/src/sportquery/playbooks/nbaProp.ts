@@ -1,7 +1,7 @@
 import type { EntityRef, FactorBundle, Plan, ResolvedContext } from '../types'
 import type { PlaybookDeps } from './data'
 import { gameFor, latest, lineFor, staleSources, statusEntry } from './shared'
-import { avgOf, hitRate, positionGroup, restDays, round1, values, windowed, type GameRow } from './stats'
+import { avgOf, recentGames, hitRate, positionGroup, restDays, round1, values, windowed, type GameRow } from './stats'
 
 /**
  * NBA prop research: everything that bears on "does X clear N tonight",
@@ -125,6 +125,7 @@ export async function nbaPropResearch(player: EntityRef, ctx: ResolvedContext, p
       opponent: g.opponent,
       game: g.game ? { id: g.game.id, date: g.game.date, time: g.game.time, isHome: g.isHome, isNextGame: g.isNextGame } : null,
       line,
+      recent: recentGames(rows, stat),
       hitRates,
       vsOpponent,
       homeAway,

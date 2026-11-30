@@ -40,15 +40,7 @@ export const UNSUPPORTED_TERMS = [
   '\\bWAR\\b',
   'spin rate',
   'time of possession',
-  // Betting: picks, lines and props are not offered right now.
-  '\\bpicks?\\b',
-  '\\blines?\\b',
-  'odds',
-  'props?\\b',
-  'kalshi',
-  'spread',
-  'cover(ing)?\\b',
-  '\\bbet',
+  // Props, lines and picks are answerable (NBA/MLB/NFL); parlay pricing is not.
   'parlay',
 ]
 

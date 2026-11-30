@@ -109,6 +109,13 @@ describe('writeAnswer', () => {
 })
 
 describe('templateAnswer', () => {
+  it('is a short verdict for a prop, not a copy of the card', () => {
+    const text = templateAnswer(input())
+    expect(text.split(/\n/).length).toBeLessThanOrEqual(4)
+    expect(text).not.toMatch(/^- L5/m)
+    expect(text).toContain('**7 of 10**')
+  })
+
   it('is fully grounded in the bundle', async () => {
     const { checkGrounded } = await import('../src/sportquery/verify')
     const text = templateAnswer(input())

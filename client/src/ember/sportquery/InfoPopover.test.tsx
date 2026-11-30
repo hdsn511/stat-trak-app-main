@@ -42,9 +42,9 @@ describe('InfoPopover', () => {
 })
 
 describe('capabilities', () => {
-  it('covers all four sports and promises no markets (picks are not offered)', () => {
+  it('covers all four sports; props everywhere but the NHL', () => {
     expect(SPORTS.map((s) => s.slug)).toEqual(['nba', 'mlb', 'nfl', 'nhl'])
-    expect(SPORTS.filter((s) => s.markets).map((s) => s.slug)).toEqual([])
+    expect(SPORTS.filter((s) => s.markets).map((s) => s.slug)).toEqual(['nba', 'mlb', 'nfl'])
   })
 
   it('starter questions are drawn from the documented examples', () => {

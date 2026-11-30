@@ -1,7 +1,7 @@
 import type { EntityRef, FactorBundle, Plan, ResolvedContext } from '../types'
 import type { PlaybookDeps } from './data'
 import { gameFor, latest, lineFor, staleSources, statusEntry } from './shared'
-import { avgOf, hitRate, round1, values, windowed, type GameRow } from './stats'
+import { avgOf, recentGames, hitRate, round1, values, windowed, type GameRow } from './stats'
 
 /**
  * NFL prop research (prototype): hit rates against the line over L3/L5/season,
@@ -102,6 +102,7 @@ export async function nflPropResearch(player: EntityRef, ctx: ResolvedContext, p
       opponent: g.opponent,
       game: g.game ? { id: g.game.id, date: g.game.date, time: g.game.time, isHome: g.isHome, isNextGame: g.isNextGame } : null,
       line,
+      recent: recentGames(rows, stat),
       hitRates,
       vsOpponent,
       homeAway,

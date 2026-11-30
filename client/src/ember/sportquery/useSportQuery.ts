@@ -6,6 +6,8 @@ import {
   loadMessages,
   streamMessage,
   type Disambiguation,
+  type FactorBundle,
+  type ResolvedContext,
   type ResultRow,
   type ResultShape,
   type SessionSummary,
@@ -25,10 +27,19 @@ export interface AssistantTurn {
   query: string
   rows: ResultRow[]
   shape: ResultShape
-  wideningNote: string | null
+  /** Evidence cards from a playbook (one per player in a comparison). */
+  factors: FactorBundle[]
+  /** What the question was understood to be about. */
+  context: ResolvedContext | null
+  /** Live progress label while the answer is being built. */
+  status: string | null
+  /** Something to tell the user alongside the answer (stale data, a data gap). */
+  notice: string | null
   queryError: string | null
   disambiguation: Disambiguation | null
   followUps: string[]
+  /** Server id, once persisted; feedback needs it. */
+  messageId: string | null
   pending: boolean
 }
 
@@ -122,10 +133,14 @@ export function useSportQuery(initialSessionId?: string, forceNewSession = false
                 query: '',
                 rows: m.result_rows ?? [],
                 shape: m.result_shape ?? 'generic',
-                wideningNote: null,
+                factors: m.trace?.factors ?? [],
+                context: m.trace?.context ?? null,
+                status: null,
+                notice: null,
                 queryError: null,
                 disambiguation: null,
                 followUps: [],
+                messageId: m.id,
                 pending: false,
               }
         )
@@ -166,10 +181,14 @@ export function useSportQuery(initialSessionId?: string, forceNewSession = false
           query: question,
           rows: [],
           shape: 'generic',
-          wideningNote: null,
+          factors: [],
+          context: null,
+          status: 'Reading your question',
+          notice: null,
           queryError: null,
           disambiguation: null,
           followUps: [],
+          messageId: null,
           pending: true,
         },
       ])
@@ -190,24 +209,31 @@ export function useSportQuery(initialSessionId?: string, forceNewSession = false
           question,
           (event) => {
             switch (event.type) {
-              case 'narrative':
-                patch({ text: event.token })
+              case 'status':
+                patch({ status: event.label })
+                break
+              case 'context':
+                patch({ context: event.context })
+                break
+              case 'answer':
+                patch({ text: event.text })
                 break
               case 'results':
                 patch({
                   rows: event.rows,
                   shape: event.shape,
-                  wideningNote: event.wideningNote,
-                  queryError: event.queryError,
+                  factors: event.factors,
+                  notice: event.notice,
                   disambiguation: event.disambiguation,
                   followUps: event.followUps,
                 })
                 break
+              case 'done':
+                patch({ messageId: event.messageId })
+                break
               case 'error':
                 setError(event.error)
                 patch({ queryError: event.error })
-                break
-              case 'done':
                 break
             }
           },
@@ -216,7 +242,7 @@ export function useSportQuery(initialSessionId?: string, forceNewSession = false
       } catch (e) {
         if ((e as Error).name !== 'AbortError') setError((e as Error).message)
       } finally {
-        patch({ pending: false })
+        patch({ pending: false, status: null })
         inFlight.current = false
         setBusy(false)
         abortRef.current = null

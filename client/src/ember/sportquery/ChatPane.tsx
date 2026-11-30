@@ -4,6 +4,11 @@ import AskBar from '@/ember/components/AskBar'
 import QueryChips from '@/ember/components/QueryChips'
 import InfoPopover from './InfoPopover'
 import ResultCards from './ResultCards'
+import FactorCard from './FactorCard'
+import FeedbackControl from './FeedbackControl'
+import ContextStrip from './ContextStrip'
+import StatusLine from './StatusLine'
+import { applyCandidate } from './disambiguation'
 import { STARTER_QUESTIONS } from './capabilities'
 import type { Selection } from './selection'
 import type { AssistantTurn, Turn } from './useSportQuery'
@@ -32,20 +37,6 @@ function AiLabel({ meta }: { meta?: string }) {
   )
 }
 
-function Typing() {
-  return (
-    <div className="flex gap-1 ml-1">
-      {['0s', '0.2s', '0.4s'].map((d) => (
-        <span
-          key={d}
-          className="w-[5px] h-[5px] rounded-full bg-[#FF6B3D] animate-tdot"
-          style={{ animationDelay: d }}
-        />
-      ))}
-    </div>
-  )
-}
-
 function Notice({ tone, children }: { tone: 'warn' | 'error'; children: string }) {
   const color = tone === 'error' ? '#FF6B5C' : '#FFB020'
   return (
@@ -56,6 +47,15 @@ function Notice({ tone, children }: { tone: 'warn' | 'error'; children: string }
       {children}
     </div>
   )
+}
+
+const SHAPE_LABEL: Partial<Record<string, string>> = {
+  prop_research: 'PROP RESEARCH',
+  streaks: 'STREAKS',
+  player_trends: 'TRENDS',
+  player_games: 'GAME LOG',
+  picks: 'PICKS',
+  lines: 'LINES',
 }
 
 function AssistantBlock({
@@ -69,17 +69,19 @@ function AssistantBlock({
   onSelect: (s: Selection) => void
   onAsk: (q: string) => void
 }) {
+  const label = SHAPE_LABEL[turn.shape]
   const meta =
     turn.rows.length > 0
-      ? `${turn.shape.replace(/_/g, ' ').toUpperCase()} · ${turn.rows.length} ROW${turn.rows.length === 1 ? '' : 'S'}`
-      : undefined
+      ? `${label ?? 'RESULTS'} · ${turn.rows.length} ROW${turn.rows.length === 1 ? '' : 'S'}`
+      : label
 
   return (
     <div className="flex flex-col gap-3 animate-rise">
-      <div className="flex items-center gap-2">
-        <AiLabel meta={meta} />
-        {turn.pending && <Typing />}
-      </div>
+      <AiLabel meta={turn.pending ? undefined : meta} />
+
+      <ContextStrip context={turn.context} />
+
+      {turn.pending && turn.status && !turn.text && <StatusLine label={turn.status} />}
 
       {turn.text && (
         <div className="font-schibsted text-[15px] leading-[1.6] text-[#D8D2CE] max-w-[620px] [text-wrap:pretty]">
@@ -87,17 +89,18 @@ function AssistantBlock({
         </div>
       )}
 
-      {turn.wideningNote && <Notice tone="warn">{turn.wideningNote}</Notice>}
+      {turn.factors.map((b, i) => (
+        <FactorCard key={i} bundle={b} />
+      ))}
+
+      {turn.notice && <Notice tone="warn">{turn.notice}</Notice>}
       {turn.queryError && <Notice tone="error">{turn.queryError}</Notice>}
 
       {turn.disambiguation && (
         <div className="flex flex-col gap-2">
-          <div className="font-martian text-[12px] text-[#C9C2BE] tracking-[0.5px]">
-            {turn.disambiguation.prompt}
-          </div>
           <QueryChips
             chips={turn.disambiguation.candidates}
-            onSelect={onAsk}
+            onSelect={(c) => onAsk(applyCandidate(turn.query, c))}
             variant="dark"
           />
         </div>
@@ -112,11 +115,13 @@ function AssistantBlock({
         onSelect={onSelect}
       />
 
-      {turn.followUps.length > 0 && !turn.pending && (
+      {!turn.pending && turn.followUps.length > 0 && (
         <div className="pt-1">
           <QueryChips chips={turn.followUps.slice(0, 3)} onSelect={onAsk} variant="dark" />
         </div>
       )}
+
+      {!turn.pending && turn.text && <FeedbackControl messageId={turn.messageId} />}
     </div>
   )
 }
@@ -155,9 +160,9 @@ export default function ChatPane({ turns, busy, selection, onAsk, onSelect }: Ch
 
           {turns.length === 0 && (
             <div className="font-schibsted text-[13px] text-[#C9C2BE] leading-[1.6] max-w-[560px]">
-              Ask a question in plain English about player and team stats in the NBA, MLB, NFL
-              and NHL. SportQuery looks it up read-only and shows the rows it found — see{' '}
-              <span className="text-[#EFEBE9]">What can I ask?</span> for every stat it covers.
+              Ask about any player, team, game or prop in the NBA, MLB, NFL and NHL. SportQuery works
+              out who and what you mean, pulls the data, and shows the numbers behind every answer.
+              See <span className="text-[#EFEBE9]">What can I ask?</span> for everything it covers.
             </div>
           )}
 

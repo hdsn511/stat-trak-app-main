@@ -16,7 +16,40 @@ export type SessionSummary = {
 }
 
 /** Shape the server detected for a result set; drives which card renders. */
-export type ResultShape = 'player_trends' | 'player_games' | 'picks' | 'lines' | 'generic'
+export type ResultShape = 'player_trends' | 'player_games' | 'picks' | 'lines' | 'generic' | 'prop_research' | 'streaks'
+
+export type League = 'nba' | 'mlb' | 'nfl' | 'nhl'
+
+/** What the server understood the question to be about (mirrors server ResolvedContext). */
+export interface ResolvedContext {
+  league: League | null
+  players: { id: number; name: string; league: League; team: string | null; position?: string | null }[]
+  teams: { id: number; abbr: string; name: string; league: League }[]
+  opponent: { id: number; abbr: string; name: string; league: League } | null
+  game: { id: number; date: string; homeTeamId: number; awayTeamId: number; time: string | null } | null
+  nextGame: { id: number; date: string; homeTeamId: number; awayTeamId: number; time: string | null } | null
+  date: string | null
+  dateWord: string | null
+  stat: string | null
+  line: number | null
+  overUnder: 'over' | 'under' | null
+  ambiguity: { prompt: string; candidates: string[] } | null
+}
+
+/** Everything a playbook computed for one player (or the streak list). */
+export interface FactorBundle {
+  kind: 'nba_prop' | 'nfl_prop' | 'streaks'
+  title: string
+  asOf: Record<string, string>
+  stale: string[]
+  data: Record<string, unknown>
+}
+
+export interface MessageTrace {
+  context?: ResolvedContext
+  factors?: FactorBundle[]
+  intent?: string
+}
 
 /** One result row. Columns vary by shape, so this stays open. */
 export type ResultRow = Record<string, unknown>
@@ -30,6 +63,7 @@ export type MessageRow = {
   result_count: number | null
   result_rows: ResultRow[] | null
   result_shape: ResultShape | null
+  trace: MessageTrace | null
   created_at: string
 }
 
@@ -66,20 +100,37 @@ export async function deleteSession(sessionId: string): Promise<void> {
 export type Disambiguation = { candidates: string[]; prompt: string }
 
 export type StreamEvent =
-  | { type: 'narrative'; token: string }
+  | { type: 'status'; stage: 'resolve' | 'plan' | 'fetch' | 'answer'; label: string }
+  | { type: 'context'; context: ResolvedContext }
+  | { type: 'answer'; text: string }
   | {
       type: 'results'
       rows: ResultRow[]
       shape: ResultShape
-      /** Set when the query asked for today and the server used the next slate. */
-      wideningNote: string | null
-      /** Set when SQL was generated but never ran successfully. */
-      queryError: string | null
+      factors: FactorBundle[]
+      /** Something the user should know (stale data, a gap, why nothing came back). */
+      notice: string | null
       disambiguation: Disambiguation | null
       followUps: string[]
     }
-  | { type: 'done' }
+  | { type: 'done'; messageId: string | null }
   | { type: 'error'; error: string }
+
+export type FeedbackReason = 'wrong_entity' | 'wrong_number' | 'missing_info' | 'misunderstood' | 'too_slow' | 'other'
+
+export async function sendFeedback(
+  messageId: string,
+  rating: 'up' | 'down',
+  reason?: FeedbackReason,
+  comment?: string
+): Promise<void> {
+  const res = await fetch(`${BASE}/feedback`, {
+    method: 'POST',
+    headers: clientHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ messageId, rating, ...(reason ? { reason } : {}), ...(comment ? { comment } : {}) }),
+  })
+  await json<unknown>(res)
+}
 
 /**
  * POST a message and dispatch the server-sent events it streams back.
@@ -134,22 +185,28 @@ export async function streamMessage(
     }
 
     switch (eventLine[1]!.trim()) {
-      case 'narrative':
-        onEvent({ type: 'narrative', token: String(data.token ?? '') })
+      case 'status':
+        onEvent({ type: 'status', stage: data.stage as 'resolve', label: String(data.label ?? '') })
+        break
+      case 'context':
+        onEvent({ type: 'context', context: data.context as ResolvedContext })
+        break
+      case 'answer':
+        onEvent({ type: 'answer', text: String(data.text ?? '') })
         break
       case 'results':
         onEvent({
           type: 'results',
           rows: (data.rows as ResultRow[]) ?? [],
           shape: (data.shape as ResultShape) ?? 'generic',
-          wideningNote: (data.widening_note as string) ?? null,
-          queryError: (data.query_error as string) ?? null,
+          factors: (data.factors as FactorBundle[]) ?? [],
           disambiguation: (data.disambiguation as Disambiguation) ?? null,
-          followUps: (data.follow_up_suggestions as string[]) ?? [],
+          followUps: (data.followUps as string[]) ?? [],
+          notice: (data.notice as string) ?? null,
         })
         break
       case 'done':
-        onEvent({ type: 'done' })
+        onEvent({ type: 'done', messageId: (data.messageId as string) ?? null })
         break
       case 'error':
         onEvent({ type: 'error', error: String(data.error ?? 'unknown') })

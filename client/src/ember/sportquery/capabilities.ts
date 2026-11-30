@@ -38,9 +38,9 @@ export const SPORTS: SportCapability[] = [
       },
     ],
     trends: ['Points', 'Rebounds', 'Assists', '3PM', 'Fouls', 'Minutes'],
-    markets: false,
+    markets: true,
     notAvailable:
-      'Shooting percentages, steals, blocks, turnovers, plus-minus. Usage, pace and tracking stats stop after 2025-26.',
+      'Steals, blocks, turnovers, free throws, plus-minus. Usage, pace and tracking stats stop after 2025-26.',
     examples: [
       'Top 5 NBA scorers by points per game last season',
       'Who scored the most points in the NBA last night?',
@@ -68,8 +68,8 @@ export const SPORTS: SportCapability[] = [
       },
     ],
     trends: ['Hits', 'Total bases', 'RBI', 'Runs', 'Home runs'],
-    markets: false,
-    notAvailable: 'Betting lines and picks are not offered right now. AVG / OBP / SLG are not stored, but are calculated from the counting stats when you ask.',
+    markets: true,
+    notAvailable: 'AVG / OBP / SLG are not stored, but are calculated from the counting stats when you ask. Statcast data (exit velocity, launch angle) is not available.',
     examples: [
       'Who has the most home runs this season in MLB?',
       'Top 5 MLB starting pitchers by strikeouts this season',
@@ -90,8 +90,8 @@ export const SPORTS: SportCapability[] = [
       { label: 'Kicking', stats: ['FG made / attempted', 'XP made / attempted'] },
     ],
     trends: ['Passing yds', 'Passing TD', 'Rushing yds', 'Rushing TD', 'Receiving yds', 'Receptions', 'Receiving TD', 'Tackles'],
-    markets: false,
-    notAvailable: 'Betting lines and picks (not offered).',
+    markets: true,
+    notAvailable: 'Snap counts, routes run, red-zone splits.',
     examples: [
       'Top 5 NFL quarterbacks by passing yards this season',
       'Who leads the NFL in receiving yards this season?',

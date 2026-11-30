@@ -95,3 +95,11 @@ export function avgOf(rows: Record<string, unknown>[], col: string): number | nu
   const vs = rows.map((r) => num(r[col])).filter((v): v is number => v !== null)
   return vs.length ? round1(vs.reduce((a, b) => a + b, 0) / vs.length) : null
 }
+
+/** The last n games as {date, opponent, value}, oldest first — what the card's strip draws. */
+export function recentGames(rows: GameRow[], stat: string, n = 10) {
+  return windowed(rows, n)
+    .map((r) => ({ date: r.game_date, opp: r.opponent, home: r.is_home, value: statValue(r, stat) }))
+    .filter((r) => r.value !== null)
+    .reverse()
+}

@@ -188,10 +188,10 @@ export default function InfoPopover({ onAsk }: InfoPopoverProps) {
 
               <div className="font-schibsted text-[14px] text-[#C9C2BE] leading-[1.5]">
                 <span className="font-martian text-[10px] tracking-[1px] text-[#A8A09C] mr-2">
-                  {sport.markets ? 'LINES + PICKS' : 'NOT AVAILABLE'}
+                  {sport.markets ? 'PROPS + INJURIES' : 'NOT AVAILABLE'}
                 </span>
                 {sport.markets
-                  ? `Kalshi lines and model picks are included. Not available: ${sport.notAvailable}`
+                  ? `Prop lines (Kalshi and ESPN), prop research against any line, and injury reports are included. Not available: ${sport.notAvailable}`
                   : sport.notAvailable}
               </div>
 

@@ -54,6 +54,7 @@ describe('nflPropResearch', () => {
     expect(hr[0]).toMatchObject({ games: 3, hits: 2, avg: 55 })
     // targets L3 = 9,5,7 → 7; season = 40/6 → 6.7
     expect(b.data.usage).toMatchObject({ l3Targets: 7, seasonTargets: 6.7 })
+    expect((b.data.recent as { value: number }[]).map((r) => r.value)).toEqual([30, 90, 20, 55, 40, 70])
     expect(b.data.oppDefense).toMatchObject({ rank: 28, of: 32 })
     expect(d.nflOppAllowed).toHaveBeenCalledWith(210, 'TE', 'recyds', 2026)
     expect(b.data.game).toMatchObject({ date: '2026-12-06', isHome: false, isNextGame: true })

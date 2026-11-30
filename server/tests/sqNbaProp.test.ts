@@ -74,12 +74,17 @@ describe('nbaPropResearch', () => {
     const b = await nbaPropResearch(luka, ctx(), plan, deps())
     expect(b.kind).toBe('nba_prop')
     expect(Object.keys(b.data).sort()).toEqual(
-      ['availability', 'game', 'homeAway', 'hitRates', 'line', 'minutes', 'news', 'odds', 'oppDefense', 'opponent', 'player', 'rest', 'stat', 'vsOpponent'].sort()
+      ['availability', 'game', 'homeAway', 'hitRates', 'line', 'minutes', 'news', 'odds', 'oppDefense', 'opponent', 'player', 'recent', 'rest', 'stat', 'vsOpponent'].sort()
     )
     const hr = b.data.hitRates as { label: string; games: number; hits: number; avg: number }[]
     expect(hr.map((h) => h.label)).toEqual(['L5', 'L10', 'L20', 'Season'])
     // L5 pts = 39,38,37,36,35 vs 31.5 → 5/5, avg 37
     expect(hr[0]).toMatchObject({ games: 5, hits: 5, avg: 37 })
+    // Last 10 games for the strip, oldest first: pts 30..39
+    const recent = b.data.recent as { date: string; opp: string; value: number }[]
+    expect(recent).toHaveLength(10)
+    expect(recent[0]).toMatchObject({ value: 30 })
+    expect(recent[9]).toMatchObject({ date: '2026-11-29', opp: 'HOU', value: 39 })
     expect(b.data.line).toEqual({ value: 31.5, source: 'kalshi', observedAt: '2026-11-30T15:00:00Z' })
     expect(b.data.game).toMatchObject({ date: TODAY, isHome: false, isNextGame: false })
     // vs HOU: games i=0,5,10,15 → pts 39,34,29,24 → 2 over 31.5

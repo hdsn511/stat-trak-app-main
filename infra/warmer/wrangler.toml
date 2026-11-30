@@ -1,0 +1,10 @@
+name = "stattrak-api-warmer"
+main = "worker.ts"
+compatibility_date = "2025-11-01"
+
+# Every 5 minutes. Lambda reclaims idle containers on its own schedule
+# (minutes, not guaranteed), so this keeps one warm most of the time.
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Set with: npx wrangler secret put API_ORIGIN

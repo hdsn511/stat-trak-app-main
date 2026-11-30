@@ -13,7 +13,10 @@
     "sync-data-mlb": "ts-node src/jobs/computeMLBTrends.ts",
     "build:lambda": "node scripts/build-lambda.mjs",
     "sq:eval": "node --env-file=.env --require tsx/cjs scripts/sq-eval.ts",
-    "sync:status": "node --env-file=.env --require tsx/cjs src/jobs/syncPlayerStatus.ts"
+    "sync:status": "node --env-file=.env --require tsx/cjs src/jobs/syncPlayerStatus.ts",
+    "sq:feedback-analyze": "node --env-file=.env --require tsx/cjs src/jobs/analyzeSportqueryFeedback.ts",
+    "sq:feedback-report": "node --env-file=.env --require tsx/cjs scripts/sq-feedback-report.ts",
+    "sq:promote-examples": "node --env-file=.env --require tsx/cjs scripts/sq-promote-examples.ts"
   },
   "keywords": [],
   "author": "",

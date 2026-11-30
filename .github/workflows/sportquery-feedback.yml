@@ -1,0 +1,31 @@
+name: SportQuery feedback analysis
+
+# Diagnoses new thumbs-down answers once a day (one Cerebras call each) and
+# stores the result in sportquery_feedback_analysis. Changes nothing else;
+# read the digest locally with `npm run sq:feedback-report`.
+on:
+  schedule:
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install server deps
+        working-directory: server
+        run: npm ci
+      - name: Analyze new thumbs-downs
+        working-directory: server
+        run: node --require tsx/cjs src/jobs/analyzeSportqueryFeedback.ts 50

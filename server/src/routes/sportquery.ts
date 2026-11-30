@@ -5,6 +5,7 @@ import {
   getSessionMessages,
   deleteSessionHandler,
   postMessage,
+  postFeedback,
 } from '../controllers/sportquery'
 import {
   sportqueryMinuteLimiter,
@@ -20,5 +21,6 @@ router.delete('/session/:id', sportquerySessionLimiter, deleteSessionHandler)
 // No daily cap for now (accounts will bring per-user limits). The per-minute
 // limiter stays as burst protection.
 router.post('/message', sportqueryMinuteLimiter, postMessage)
+router.post('/feedback', sportquerySessionLimiter, postFeedback)
 
 export default router

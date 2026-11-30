@@ -8,6 +8,12 @@ import {
   ownsSession,
   setSessionTitle,
 } from '../services/sportquerySession'
+import {
+  FEEDBACK_REASONS,
+  getAssistantMessage,
+  precedingQuestion,
+  recordFeedback,
+} from '../services/sportqueryFeedback'
 import { defaultDeps, runTurn } from '../sportquery/pipeline'
 import type { TurnEvent } from '../sportquery/types'
 
@@ -115,5 +121,47 @@ export async function postMessage(req: Request, res: Response) {
     send('error', { error: 'Something went wrong answering that. Try again in a moment.' })
   } finally {
     res.end()
+  }
+}
+
+const RATINGS = new Set(['up', 'down'])
+
+/**
+ * POST /feedback — thumbs up/down on an assistant answer. The message must be
+ * an assistant message in a session this client owns; anything else is a 404,
+ * so message ids can't be probed across visitors.
+ */
+export async function postFeedback(req: Request, res: Response) {
+  const { messageId, rating, reason, comment } = req.body ?? {}
+  if (typeof messageId !== 'string' || !RATINGS.has(rating)) {
+    res.status(400).json({ success: false, error: 'messageId and rating (up|down) required' })
+    return
+  }
+  if (reason !== undefined && reason !== null && !(FEEDBACK_REASONS as readonly string[]).includes(reason)) {
+    res.status(400).json({ success: false, error: 'unknown reason' })
+    return
+  }
+
+  try {
+    const msg = await getAssistantMessage(messageId)
+    if (!msg || !(await ownsSession(msg.session_id, clientIdFrom(req)))) {
+      res.status(404).json({ success: false, error: 'message not found' })
+      return
+    }
+    const question = rating === 'up' ? await precedingQuestion(msg) : null
+    await recordFeedback(
+      {
+        messageId,
+        rating,
+        reason: reason ?? undefined,
+        comment: typeof comment === 'string' && comment.trim() ? comment.trim().slice(0, 500) : undefined,
+      },
+      msg,
+      question
+    )
+    res.json({ success: true })
+  } catch (err) {
+    console.error('[sportquery] feedback failed', err)
+    res.status(500).json({ success: false, error: 'Could not save feedback' })
   }
 }

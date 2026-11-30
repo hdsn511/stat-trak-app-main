@@ -120,6 +120,16 @@ MVC-like: `routes/` → `controllers/` → `config/` (Supabase, OpenAI, DB). The
 
 `computeNBATrends.ts` uses `STAT_CONFIGS` object defining quality thresholds (min season std dev, rolling avg, minutes played) per stat to filter low-volume noise before storing to `nba_trends`.
 
+### SportQuery (`server/src/sportquery/`)
+
+One turn = `pipeline.ts` `runTurn()`: **resolve** (code: players, teams, league, date, stat, line, tonight's game — `resolve/`) → **plan** (`plan.ts`; props/streaks/ambiguity routed in code, the rest by one LLM call) → **fetch** (`playbooks/` for NBA/NFL prop research and streaks, else `freeform/` SQL over the `sq_*` views) → **answer** (`answer.ts`; every number is checked by `verify.ts`, then one rewrite, then a template). Cerebras `gpt-oss-120b` only, via `llm.ts` (strict JSON schema, `reasoning_effort` per call, max 5 calls per turn).
+
+- Curated views (`sq_nba_game_log`, `sq_nfl_game_log`, `sq_nhl_game_log`, `sq_mlb_game_log`, `sq_team_results`, `sq_prop_lines`, `sq_nba_opp_defense`, `sq_player_status`) live in `migrations/2026-11-30-sportquery-agent.sql`. Freeform SQL should use them; new views must also go in `sqlValidator.ts` `ALLOWED_TABLES` and `freeform/catalog.ts`.
+- Each assistant message stores a `trace` (context, plan, SQL attempts, timings, factor bundles); follow-ups read the last good context from it. Debug a bad answer from `sportquery_messages.trace` first.
+- Injuries: `jobs/syncPlayerStatus.ts` (ESPN feed → `player_status`), run hourly by `injury-check.yml`.
+- Feedback: thumbs on each answer → `sportquery_feedback`; `npm run sq:feedback-analyze` diagnoses thumbs-downs, `sq:feedback-report` prints the digest, `sq:promote-examples` approves thumbs-up question→SQL pairs into `sportquery_examples` (nothing is promoted automatically).
+- Eval: `npm run sq:eval` replays logged questions + `eval/cases.json` (see `server/eval/README.md`).
+
 ## TypeScript Configuration
 
 - **Server:** `target: ES2020`, `module: CommonJS`, strict mode

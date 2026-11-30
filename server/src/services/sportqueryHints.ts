@@ -19,7 +19,7 @@ const STOP = new Set(
   ).split(' ')
 )
 
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -41,7 +41,7 @@ function lev(a: string, b: string): number {
   return prev[n]!
 }
 
-const sim = (a: string, b: string) => 1 - lev(a, b) / Math.max(a.length, b.length)
+export const sim = (a: string, b: string) => 1 - lev(a, b) / Math.max(a.length, b.length)
 
 export type PlayerHint = { id: number; name: string; team: string | null; league: string; score: number }
 

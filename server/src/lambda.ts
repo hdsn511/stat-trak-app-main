@@ -3,6 +3,7 @@ const bootStart = Date.now();
 import { app } from './app';
 import { warmParser } from './services/sqlValidator';
 import { warmPool } from './services/sportqueryDB';
+import { loadEntityIndex } from './sportquery/resolve/entities';
 
 /**
  * Lambda entrypoint, for the AWS Lambda Web Adapter layer.
@@ -23,6 +24,7 @@ const server = app.listen(PORT, () => {
   // SportQuery question a cold container serves. Never awaited, never fatal.
   void warmParser();
   void warmPool();
+  void loadEntityIndex().catch(() => undefined);
 });
 
 // Cold-start telemetry: how long after boot the first request arrived. LWA's

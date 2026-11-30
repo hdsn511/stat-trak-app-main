@@ -46,3 +46,24 @@ jobs:
       - name: Run injury check (NFL)
         if: always()
         run: python -m analytics.batch.injury_check --league nfl --date "$(date -u +%Y-%m-%d)"
+
+      # SportQuery's player_status table (ESPN injuries feed, full snapshot per
+      # run). Independent of the Python check above, so it runs even if that fails.
+      - uses: actions/setup-node@v4
+        if: always()
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server deps
+        if: always()
+        working-directory: server
+        run: npm ci
+
+      - name: Sync player status (NBA, NFL)
+        if: always()
+        working-directory: server
+        run: |
+          node --require tsx/cjs src/jobs/syncPlayerStatus.ts nba
+          node --require tsx/cjs src/jobs/syncPlayerStatus.ts nfl

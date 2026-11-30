@@ -43,6 +43,11 @@ export function classify(headline: string): NewsItem['kind'] | null {
   return null;
 }
 
+/** Exported for SportQuery, which cites team news alongside injury status. */
+export async function loadLeagueNews(slug: string, leagueId: number): Promise<NewsItem[]> {
+  return load(slug, leagueId);
+}
+
 async function load(slug: string, leagueId: number): Promise<NewsItem[]> {
   const hit = cache.get(slug);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.items;

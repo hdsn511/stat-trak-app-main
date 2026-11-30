@@ -4,7 +4,7 @@ import { layered } from '../cache'
 import type { EntityIndex } from '../resolve/entities'
 import { findGame, findNextGame } from '../resolve'
 import type { GameRef, League, TeamRef } from '../types'
-import { nflColumn, round1, type GameRow } from './stats'
+import { marketLine, nflColumn, round1, type GameRow } from './stats'
 
 /**
  * Data access for the playbooks, behind an interface so the playbooks are
@@ -87,7 +87,9 @@ async function propLine(league: League, playerId: number, stat: string, date: st
       [LEAGUE_ID[league], playerId, stat, date]
     )
     const r = rows[0]
-    return r ? { line: Number(r.line), source: r.source as PropLine['source'], observedAt: isoOf(r.observed_at)! } : null
+    return r
+      ? { line: marketLine(Number(r.line), r.source as PropLine['source']), source: r.source as PropLine['source'], observedAt: isoOf(r.observed_at)! }
+      : null
   })
 }
 

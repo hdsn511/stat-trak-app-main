@@ -51,3 +51,11 @@ describe('restDays / windowed / positionGroup', () => {
     expect(positionGroup(null)).toBe('G')
   })
 })
+
+describe('marketLine', () => {
+  it('turns a Kalshi "25+" rung into over 24.5; ESPN lines pass through', async () => {
+    const { marketLine } = await import('../src/sportquery/playbooks/stats')
+    expect(marketLine(25, 'kalshi')).toBe(24.5)
+    expect(marketLine(24.5, 'espn')).toBe(24.5)
+  })
+})

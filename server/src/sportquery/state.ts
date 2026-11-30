@@ -8,6 +8,20 @@ import type { ResolvedContext, Trace } from './types'
 
 const RESET_CUE = /\b(new question|different question|unrelated|start over|forget that)\b/i
 const LEAGUE_WORD = /\b(nba|mlb|nfl|nhl)\b/i
+const PRONOUN = /\b(he|his|him|she|her|they|them|their|it|that|those|same)\b/i
+const FOLLOW_UP_START = /^\s*(what about|how about|and|also|instead|per game|now|only|just|who is it|what is it|is that)\b/i
+const LEADERS = /\b(who (has|had|leads|led|scored|is leading)|the most|the least|top \d*|leaders?|league.?wide|across the league)\b/i
+
+/**
+ * Does this question lean on the previous one? Pronouns, "what about…", or a
+ * very short fragment do; a self-contained "who scored the most last night"
+ * does not, even right after a question about one player.
+ */
+export function isFollowUp(text: string): boolean {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  if (LEADERS.test(text) && !PRONOUN.test(text)) return false
+  return words.length <= 4 || PRONOUN.test(text) || FOLLOW_UP_START.test(text)
+}
 
 export function mergeContext(prev: ResolvedContext | null, cur: ResolvedContext, text: string): ResolvedContext {
   if (!prev) return cur
@@ -30,6 +44,11 @@ export function mergeContext(prev: ResolvedContext | null, cur: ResolvedContext,
       date: cur.date ?? prev.date,
       dateWord: cur.dateWord ?? prev.dateWord,
     }
+  }
+
+  // A question with no subject of its own only borrows the last one when it is a follow-up.
+  if (!cur.players.length && !cur.teams.length && !isFollowUp(text)) {
+    return { ...cur, league: cur.league ?? prev.league }
   }
 
   const statChanged = cur.stat !== null && cur.stat !== prev.stat

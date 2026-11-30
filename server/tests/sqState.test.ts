@@ -53,6 +53,21 @@ describe('mergeContext', () => {
     expect(m.stat).toBeNull()
   })
 
+  it('a fresh leaders question does not inherit the previous subject', () => {
+    const cur = { ...emptyContext(), league: 'nba' as const, stat: 'pts', date: '2026-11-29', dateWord: 'last night' }
+    const m = mergeContext(prev, cur, 'who scored the most points in the nba last night')
+    expect(m.players).toEqual([])
+    expect(m.game).toBeNull()
+    expect(m.opponent).toBeNull()
+    expect(m.line).toBeNull()
+    expect(m.stat).toBe('pts')
+  })
+
+  it('a short follow-up still inherits', () => {
+    expect(mergeContext(prev, emptyContext(), 'per game?').players).toEqual([luka])
+    expect(mergeContext(prev, emptyContext(), 'who is it').players).toEqual([luka])
+  })
+
   it('works with no previous context', () => {
     const cur = { ...emptyContext(), players: [luka] }
     expect(mergeContext(null, cur, 'luka')).toEqual(cur)

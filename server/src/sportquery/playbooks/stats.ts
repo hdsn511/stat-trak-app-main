@@ -103,3 +103,11 @@ export function recentGames(rows: GameRow[], stat: string, n = 10) {
     .filter((r) => r.value !== null)
     .reverse()
 }
+
+/**
+ * A market line as an over/under threshold. Kalshi lists rungs as "25+"
+ * (25 or more), which is over 24.5; ESPN already quotes half-point lines.
+ */
+export function marketLine(line: number, source: 'kalshi' | 'espn'): number {
+  return source === 'kalshi' && Number.isInteger(line) ? line - 0.5 : line
+}

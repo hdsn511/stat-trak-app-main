@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "sync-data": "ts-node src/scripts/runSync.ts",
     "sync-data-mlb": "ts-node src/jobs/computeMLBTrends.ts",
-    "build:lambda": "node scripts/build-lambda.mjs"
+    "build:lambda": "node scripts/build-lambda.mjs",
+    "sq:eval": "node --env-file=.env --require tsx/cjs scripts/sq-eval.ts"
   },
   "keywords": [],
   "author": "",

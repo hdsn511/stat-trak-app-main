@@ -1,0 +1,40 @@
+[
+  { "id": "luka-points-vs-hou", "turns": [
+    { "q": "any factors that favor luka doncic hitting over 50.5 points tonight against the rockets?", "expect": { "intent": "prop_research", "playerName": "Luka", "opponentAbbr": "HOU" } },
+    { "q": "what about his rebounds", "expect": { "intent": "prop_research", "playerName": "Luka" } }
+  ]},
+  { "id": "fears-assists-vs-lac", "turns": [
+    { "q": "is jeremiah fears in a good position to get assists tonight against the clippers", "expect": { "playerName": "Fears", "opponentAbbr": "LAC" } }
+  ]},
+  { "id": "cedric-or-cam-reb", "turns": [
+    { "q": "who is the safer play for 6 rebounds against the cavs, cedric coward or cam spencer", "expect": { "mustMention": ["Coward", "Spencer"] } }
+  ]},
+  { "id": "pitts-4-catches", "turns": [
+    { "q": "kyle pitts over 4 catches, what does it look like", "expect": { "intent": "prop_research", "playerName": "Pitts" } }
+  ]},
+  { "id": "nabers-vs-likely", "turns": [
+    { "q": "who is in a better spot to exceed their receiving yards prop, malik nabers or isaiah likely", "expect": { "mustMention": ["Nabers", "Likely"] } }
+  ]},
+  { "id": "nba-points-streak", "turns": [
+    { "q": "who has the longest active points streak in the nba", "expect": { "intent": "streaks" } }
+  ]},
+  { "id": "best-3pm-matchup", "turns": [
+    { "q": "best matchup for a 3pm prop tonight in the nba" }
+  ]},
+  { "id": "top-scorer-last-night", "turns": [
+    { "q": "who scored the most points in the nba last night" },
+    { "q": "how many rebounds did he have" }
+  ]},
+  { "id": "lakers-guards-threes", "turns": [
+    { "q": "which lakers guard makes the most threes per game this season" }
+  ]},
+  { "id": "felix-hernandez", "turns": [
+    { "q": "how good was felix hernandez" }
+  ]},
+  { "id": "ambiguous-williams", "turns": [
+    { "q": "williams rebounds last 5 games" }
+  ]},
+  { "id": "worst-defense-tonight", "turns": [
+    { "q": "what team playing tonight has the worst defense against guards" }
+  ]}
+]

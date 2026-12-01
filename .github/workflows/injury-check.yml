@@ -47,6 +47,14 @@ jobs:
         if: always()
         run: python -m analytics.batch.injury_check --league nfl --date "$(date -u +%Y-%m-%d)"
 
+      # Pre-game ESPN prop lines for today + tomorrow (ET), refreshed hourly so
+      # SportQuery quotes tonight's line; the daily sync swaps in closing lines.
+      - name: Upcoming prop lines (NBA, NFL)
+        if: always()
+        run: |
+          python -m analytics.batch.espn_props_ingest --league nba --upcoming
+          python -m analytics.batch.espn_props_ingest --league nfl --upcoming
+
       # SportQuery's player_status table (ESPN injuries feed, full snapshot per
       # run). Independent of the Python check above, so it runs even if that fails.
       - uses: actions/setup-node@v4

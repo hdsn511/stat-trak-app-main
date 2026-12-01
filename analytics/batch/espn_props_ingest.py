@@ -12,6 +12,11 @@ are ignored. Idempotent: games already stored are skipped.
 CLI:
     python -m analytics.batch.espn_props_ingest --league nfl --season 2025
     python -m analytics.batch.espn_props_ingest --league nba --season 2025 --every 3
+    python -m analytics.batch.espn_props_ingest --league nba              # latest season
+    python -m analytics.batch.espn_props_ingest --league nba --upcoming   # today + tomorrow (ET)
+
+Finished games from the last 3 days are always refetched, so a line first stored
+pre-game by --upcoming is replaced by ESPN's closing line once the game is final.
 """
 from __future__ import annotations
 
@@ -19,7 +24,9 @@ import argparse
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -41,12 +48,16 @@ PROP_TYPES = {
 }
 
 
-def _paged(table: str, cols: str, order: str, **eq) -> list[dict]:
+def _paged(table: str, cols: str, order: str, gte: Optional[tuple] = None, lte: Optional[tuple] = None, **eq) -> list[dict]:
     out, page = [], 0
     while True:
         q = supabase.table(table).select(cols).order(order)
         for k, v in eq.items():
             q = q.eq(k, v)
+        if gte:
+            q = q.gte(*gte)
+        if lte:
+            q = q.lte(*lte)
         b = q.range(page * 1000, page * 1000 + 999).execute().data or []
         out += b
         if len(b) < 1000:
@@ -160,15 +171,28 @@ def _upsert(rows: list[dict]) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--league", choices=sorted(CFG), required=True)
-    ap.add_argument("--season", type=int, required=True)
+    ap.add_argument("--season", type=int, help="default: the latest season with a final game")
+    ap.add_argument("--upcoming", action="store_true", help="pre-game lines for today + tomorrow (ET)")
     ap.add_argument("--every", type=int, default=1, help="only every Nth game (sampling)")
     ap.add_argument("--refresh", action="store_true", help="refetch games already stored")
     args = ap.parse_args()
     lid, sport, gcol, pcol = CFG[args.league]
-    games = _paged("games", f"id,{gcol},game_type", "id", league_id=lid, season=args.season, status=2)
+    today = datetime.now(ZoneInfo("America/New_York")).date()
+    if args.upcoming:
+        games = _paged("games", f"id,{gcol},game_type,game_date", "id", league_id=lid, status=0,
+                       gte=("game_date", str(today)), lte=("game_date", str(today + timedelta(days=1))))
+        args.season = "upcoming"
+    else:
+        if args.season is None:
+            latest = (supabase.table("games").select("season").eq("league_id", lid).eq("status", 2)
+                      .order("season", desc=True).limit(1).execute().data)
+            args.season = latest[0]["season"]
+        games = _paged("games", f"id,{gcol},game_type,game_date", "id", league_id=lid, season=args.season, status=2)
     games = [g for g in games if g.get(gcol) and g.get("game_type") != "preseason"][:: args.every]
-    have = set() if args.refresh else {r["game_id"] for r in _paged("espn_prop_lines", "game_id", "game_id", league_id=lid, is_main=True)}
-    todo = [g for g in games if g["id"] not in have]
+    recent = str(today - timedelta(days=3))
+    have = set() if args.refresh or args.upcoming else {r["game_id"] for r in _paged("espn_prop_lines", "game_id", "game_id", league_id=lid, is_main=True)}
+    todo = [g for g in games if g["id"] not in have or str(g["game_date"]) >= recent]
+    now = datetime.now(timezone.utc).isoformat()
     players = {str(p[pcol]): p["id"] for p in _paged("players", f"id,{pcol}", "id", league_id=lid) if p.get(pcol)}
     print(f"[props:{args.league} {args.season}] {len(todo)} game(s) to fetch")
     total = miss = 0
@@ -177,7 +201,8 @@ def main() -> int:
         for i, (g, (prov, rows)) in enumerate(zip(todo, res), 1):
             recs = [{"game_id": g["id"], "league_id": lid, "player_id": players[r["ath"]],
                      "stat": r["stat"], "line": r["line"], "open_line": r["open_line"],
-                     "over_odds": r["over_odds"], "provider": prov, "is_main": True}
+                     "over_odds": r["over_odds"], "provider": prov, "is_main": True,
+                     "fetched_at": now}
                     for r in rows if r["ath"] in players]
             if not recs:
                 miss += 1

@@ -109,6 +109,14 @@ jobs:
           END="${END:-$(date -u +%F)}"
           python -m analytics.batch.nfl_init --rosters --start-date "$START" --end-date "$END"
 
+      # Opponent allowed-to-position (team_position_allowed / team_defense_rolling).
+      # NFL seasons run into February, so Jan-Feb belong to last year's season.
+      - name: NFL team defense
+        if: ${{ !cancelled() && steps.nfl.outcome == 'success' }}
+        run: |
+          S=$(date -u +%Y); [ "$(date -u +%-m)" -le 2 ] && S=$((S-1))
+          python -m analytics.batch.compute_team_defense --league nfl --season "$S"
+
       - name: Ingest NHL
         id: nhl
         if: ${{ !cancelled() && (env.LEAGUE == 'all' || env.LEAGUE == 'nhl') }}
@@ -194,6 +202,15 @@ jobs:
       #   python -m analytics.batch.nba_schedule
       #   python -m analytics.batch.nhl_init --schedule
       #   python -m analytics.batch.nfl_init --schedule
+
+      # ESPN main-market prop lines for finished games (latest season; the last 3
+      # days are refetched so closing lines replace pre-game ones). Not a gate.
+      - name: ESPN prop lines (NBA, NFL)
+        if: ${{ !cancelled() && (env.LEAGUE == 'all' || env.LEAGUE == 'nba' || env.LEAGUE == 'nfl') }}
+        continue-on-error: true
+        run: |
+          python -m analytics.batch.espn_props_ingest --league nba
+          python -m analytics.batch.espn_props_ingest --league nfl
 
       - name: Compute NBA trends
         id: nba_trends

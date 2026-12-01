@@ -37,5 +37,15 @@ every later run prints its numbers next to the baseline.
 
 ## Status
 
-Not run yet. The worktree's `server/.env` has no `CEREBRAS_API_KEY` (it lives
-only in the Lambda environment), so the baseline and v2 runs are waiting on it.
+2026-11-30, 389 turns (`results/v1-baseline.json`, `results/v2-2.json`). All gates pass:
+
+| | v1 | v2-2 |
+|---|---|---|
+| noData + zeroRows | 207 | 165 |
+| placeholder | 22 | 0 |
+| ungroundedTurns | 113 (29%) | 7 (1.8%) |
+| p95 | 1.8 s | 2.7 s |
+
+About half of v2's noData turns are chat or out-of-scope questions ("hello",
+"ping test", opinions) answered with the help text. The v1 code is deleted, so
+`--adapter v1` no longer exists; the baseline file is kept for comparison.

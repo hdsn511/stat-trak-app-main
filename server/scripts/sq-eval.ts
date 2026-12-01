@@ -1,7 +1,7 @@
 /**
  * Replay eval for SportQuery.
  *
- *   npm run sq:eval -- --label v2-1 [--limit 50] [--cases-only] [--adapter v1|v2]
+ *   npm run sq:eval -- --label v2-1 [--limit 50] [--cases-only]
  *
  * Replays every logged user question (session by session, in order, so
  * follow-ups keep their context) plus eval/cases.json through a pipeline
@@ -138,11 +138,9 @@ function printSummary(label: string, s: ReturnType<typeof summarize>, base?: Ret
   ;(['avgLlmCalls', 'avgPromptTokens', 'avgCompletionTokens', 'p50ms', 'p95ms'] as const).forEach((k) => row(k, false))
 }
 
-async function loadAdapter(name: string): Promise<Adapter> {
+async function loadAdapter(): Promise<Adapter> {
   // require, not import(): under tsx's CJS hook a dynamic import() goes to
   // Node's ESM loader, which won't resolve an extensionless .ts path.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  if (name === 'v1') return require('./sq-eval-v1').v1Adapter
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require('./sq-eval-v2').v2Adapter
 }
@@ -150,7 +148,7 @@ async function loadAdapter(name: string): Promise<Adapter> {
 async function main() {
   const label = arg('label') ?? `run-${Date.now()}`
   const limit = Number(arg('limit') ?? Infinity)
-  const adapter = await loadAdapter(arg('adapter') ?? (label.startsWith('v1') ? 'v1' : 'v2'))
+  const adapter = await loadAdapter()
   const convs = [...caseConversations(), ...(process.argv.includes('--cases-only') ? [] : await loggedConversations())]
 
   const records: TurnRecord[] = []
@@ -162,7 +160,8 @@ async function main() {
       const start = Date.now()
       try {
         const r = await session.turn(t.q)
-        const sources = [r.rows, r.factors, t.q]
+        // The canned help/greeting replies quote an example question ("Luka over 30.5").
+        const sources = [r.rows, r.factors, t.q, 'Luka over 30.5 points tonight']
         records.push({
           conv: conv.id,
           source: conv.source,

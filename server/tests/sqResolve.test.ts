@@ -22,6 +22,10 @@ export const idx = buildIndex(
     P(10, 'Jalen Williams', 'OKC', 'nba', 700, 'G'),
     P(11, 'Garrett Williams', 'ARI', 'nfl', 650, 'CB'),
     P(12, 'Félix Hernández', 'SEA', 'mlb', 50, 'P'),
+    P(13, 'Tryston Colon', 'NYM', 'mlb', 10, 'P'),
+    P(14, 'Bub Means', 'NO', 'nfl', 10, 'WR'),
+    P(15, 'Zach Aston-Reese', 'TOR', 'nhl', 10, 'C'),
+    P(16, 'Nikola Jokić', 'DEN', 'nba', 900, 'C'),
   ],
   [
     T(101, 'LAL', 'Los Angeles Lakers', 'Los Angeles', 'nba'),
@@ -71,6 +75,15 @@ describe('matchEntities', () => {
     expect(matchEntities('what was his min total', idx).teams).toEqual([])
   })
 
+  it('follow-up chatter and stat abbreviations are not names', () => {
+    for (const q of ['try again', 'i mean this season', 'how about ast allowed', 'well do the math'])
+      expect(matchEntities(q, idx).players, q).toEqual([])
+  })
+
+  it('a short prefix that is most of the name still matches ("jok")', () => {
+    expect(matchEntities('jok rebounds', idx).players.map((p) => p.id)).toEqual([16])
+  })
+
   it('ordinary phrases are not names ("look like" is not Likely)', () => {
     const m = matchEntities('kyle pitts over 4 catches, what does it look like', idx)
     expect(m.players.map((p) => p.id)).toEqual([4])
@@ -115,12 +128,18 @@ describe('parseDateWords', () => {
 })
 
 describe('parseStatLine', () => {
+  it("reads a whole-number line as N or more: '6 reb' / '6+ reb' -> over 5.5", () => {
+    expect(parseStatLine('jokic 6 reb tonight', 'nba').line).toBe(5.5)
+    expect(parseStatLine('jokic 6+ rebounds', 'nba').line).toBe(5.5)
+    expect(parseStatLine('jokic over 6 rebounds', 'nba').line).toBe(5.5)
+  })
+
   it('parses 50.5 points line', () => {
     expect(parseStatLine('luka over 50.5 points tonight', 'nba')).toEqual({ stat: 'pts', line: 50.5, overUnder: 'over' })
   })
 
-  it("parses '4 catches' as rec line 4 for nfl", () => {
-    expect(parseStatLine('kyle pitts over 4 catches', 'nfl')).toEqual({ stat: 'rec', line: 4, overUnder: 'over' })
+  it("parses '4 catches' as rec 4+ (over 3.5) for nfl", () => {
+    expect(parseStatLine('kyle pitts over 4 catches', 'nfl')).toEqual({ stat: 'rec', line: 3.5, overUnder: 'over' })
   })
 
   it('reads combos and ignores window numbers', () => {
@@ -132,6 +151,8 @@ describe('parseStatLine', () => {
 describe('inferLeague', () => {
   it('yards implies nfl', () => {
     expect(inferLeague([], [], 'who has the most rushing yards')).toBe('nfl')
+    expect(inferLeague([], [], 'who made the most 3pters last season')).toBe('nba')
+    expect(inferLeague([], [], 'show me the best hitters this week')).toBe('mlb')
   })
 })
 

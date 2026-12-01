@@ -108,15 +108,23 @@ export function parseStatLine(
     const after = t.slice(found.end).match(new RegExp(String.raw`^\s*(?:line|prop)?\s*(?:of|at|is)?\s*${NUM}`))
     if (after) line = Number(after[1])
   }
-  return { stat: found.stat, line, overUnder }
+  return { stat: found.stat, line: line === null ? null : userLine(line), overUnder }
+}
+
+/**
+ * A user's whole-number line means "N or more": "6 reb", "6+ reb" and
+ * "over 6 reb" all mean over 5.5, never 7+. Half-point lines stay as typed.
+ */
+export function userLine(n: number): number {
+  return Number.isInteger(n) ? n - 0.5 : n
 }
 
 const LEAGUE_WORD = /\b(nba|mlb|nfl|nhl)\b/
 const STAT_LEAGUE: [League, RegExp][] = [
   ['nfl', /\b(yards|yds|touchdowns?|tds?|receptions?|catches|sacks?|interceptions?|passing|rushing|receiving|quarterbacks?|qbs?|wide receivers?|tight ends?|running backs?)\b/],
-  ['mlb', /\b(era|strikeouts?|homers?|home runs?|rbis?|batting|pitchers?|innings|whip|ops|stolen bases?)\b/],
+  ['mlb', /\b(era|strikeouts?|homers?|home runs?|rbis?|batting|pitchers?|innings|whip|ops|stolen bases?|hitters?|at.?bats?|world series)\b/],
   ['nhl', /\b(goals?|saves?|shots on goal|sog|power play|goalies?|hat tricks?|plus.?minus)\b/],
-  ['nba', /\b(rebounds?|assists?|threes|3pm|3s|pra|dimes|boards|triple.?doubles?|double.?doubles?|points?|pts)\b/],
+  ['nba', /\b(rebounds?|assists?|threes|3pm|3s|pra|dimes|boards|triple.?doubles?|double.?doubles?|points?|pts|3pt|3pters?|3pa|three.?pointers?)\b/],
 ]
 
 /** League named outright, or implied by a sport-specific stat word. */

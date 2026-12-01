@@ -1,4 +1,5 @@
 import type { chatJson } from './llm'
+import { userLine } from './resolve/text'
 import type { Intent, LlmUsage, Plan, PlaybookName, ResolvedContext } from './types'
 
 /**
@@ -122,5 +123,5 @@ export async function planTurn(
     usage: deps.usage,
     maxTokens: 600,
   })
-  return coerce({ ...plan, stat: plan.stat ?? ctx.stat, line: plan.line ?? ctx.line }, ctx)
+  return coerce({ ...plan, stat: plan.stat ?? ctx.stat, line: ctx.line ?? (plan.line === null ? null : userLine(plan.line)) }, ctx)
 }

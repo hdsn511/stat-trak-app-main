@@ -55,9 +55,12 @@ export interface FreeformDeps {
 }
 
 function contextBlock(ctx: ResolvedContext): string {
+  // No league named or implied: NBA, the same default selectChunks shows the schema for.
+  // A null league_id made the model decline outright ("who made the most 3pters").
+  const league = ctx.league ?? 'nba'
   return JSON.stringify({
-    league: ctx.league,
-    league_id: ctx.league ? { nba: 1, mlb: 2, nfl: 3, nhl: 4 }[ctx.league] : null,
+    league,
+    league_id: { nba: 1, mlb: 2, nfl: 3, nhl: 4 }[league],
     players: ctx.players.map((p) => ({ player_id: p.id, name: p.name, team: p.team })),
     teams: ctx.teams.map((t) => ({ team_id: t.id, abbr: t.abbr })),
     opponent: ctx.opponent ? { team_id: ctx.opponent.id, abbr: ctx.opponent.abbr } : null,

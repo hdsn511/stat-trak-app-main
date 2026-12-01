@@ -78,7 +78,13 @@ const STOP = new Set(
     'like look looks looking does doing its into just also really very well still even only same other another ' +
     'such here now yet ever never always great want know think need say said see seen guard guards forward ' +
     'forwards center centers wing wings rookie rookies starter starters bench pick picks parlay why can will ' +
-    'may might time times put puts take takes went goes going come comes coming chance triple double doubles'
+    'may might time times put puts take takes went goes going come comes coming chance triple double doubles ' +
+    // surnames that are also words people use mid-conversation (seen in logged questions)
+    'mean means meant but case price prices rush again try tried sample strong cant math one ones slate card ' +
+    'cards gain gains filler regular backs you your yours our ours mine dont wont value values calculate calc ' +
+    'explain table row rows splits split standings moneyline spread totals run runs cover leagues sure ' +
+    // stat abbreviations ("ast" → Aston-Reese)
+    'pts reb ast blk stl tov pra usg pct fga fgm fta ftm tpa tpm yds'
   ).split(' ')
 )
 
@@ -127,7 +133,8 @@ function tokenScore(token: string, parts: string[]): number {
   let best = 0
   for (const part of parts) {
     if (part === token) return 1
-    if (token.length >= 3 && part.startsWith(token)) best = Math.max(best, 0.9)
+    // A prefix must be most of the name: "jok" → Jokić, but "try" ≠ Tryston, "one" ≠ O'Neill.
+    if (token.length >= 3 && part.startsWith(token) && token.length >= 0.6 * part.length) best = Math.max(best, 0.9)
     else if (token.length >= 5) best = Math.max(best, sim(token, part))
   }
   return best >= 0.8 ? best : 0

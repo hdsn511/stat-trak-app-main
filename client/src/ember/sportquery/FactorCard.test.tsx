@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
 import FactorCard from './FactorCard'
 import type { FactorBundle } from '@/services/sportqueryApi'
 
@@ -36,6 +36,13 @@ const prop: FactorBundle = {
 }
 
 describe('FactorCard', () => {
+  it('opens the player view on the card stat and line', () => {
+    const open = vi.fn()
+    render(<FactorCard bundle={prop} onOpenPlayer={open} />)
+    fireEvent.click(screen.getByRole('button', { name: /Luka Dončić/ }))
+    expect(open).toHaveBeenCalledWith({ id: 1, name: 'Luka Dončić', league: 'nba', stat: 'points', line: 30.5 })
+  })
+
   it('renders hit-rate cells and stale badge', () => {
     render(<FactorCard bundle={prop} />)
     expect(screen.getByText('Luka Dončić')).toBeInTheDocument()
@@ -97,5 +104,32 @@ describe('contextParts', () => {
         ambiguity: null,
       })
     ).toEqual(['Luka Dončić', 'vs HOU', 'tonight', 'points over 30.5'])
+  })
+})
+
+describe('FactorCard game preview', () => {
+  it('shows both sides and links to the game view', async () => {
+    const { MemoryRouter } = await import('react-router-dom')
+    const game: FactorBundle = {
+      kind: 'game_preview',
+      title: 'SAS @ MIL',
+      asOf: {},
+      stale: [],
+      data: {
+        league: 'nba',
+        game: { id: 32990, date: '2026-11-30', time: null, isNextGame: false },
+        away: { team: 'SAS', record: { w: 17, l: 5, t: 0 }, last10: { games: 10, wins: 8, losses: 2 }, onRoad: { games: 11, wins: 8, losses: 3 }, injuries: [{ name: 'Victor Wembanyama', status: 'OUT' }] },
+        home: { team: 'MIL', record: { w: 4, l: 18, t: 0 }, last10: { games: 10, wins: 2, losses: 8 }, atHome: { games: 13, wins: 2, losses: 11 }, injuries: [] },
+        headToHead: { games: 0, homeWins: 0, awayWins: 0 },
+        odds: { spreadHome: 8.5, total: 228.5, homeMl: 281, awayMl: -351 },
+        offense: [{ stat: 'PTS', better: 'higher', away: { value: 116.8, rank: 6 }, home: { value: 109, rank: 26 } }],
+        defense: [],
+      },
+    }
+    render(<MemoryRouter><FactorCard bundle={game} /></MemoryRouter>)
+    expect(screen.getByText('17-5')).toBeTruthy()
+    expect(screen.getByText('-8.5')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /GAME VIEW/ }).getAttribute('href')).toBe('/game/nba/32990')
+    expect(screen.getByText(/Victor Wembanyama \(SAS\)/)).toBeTruthy()
   })
 })

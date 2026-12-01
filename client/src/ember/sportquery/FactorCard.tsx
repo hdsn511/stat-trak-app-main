@@ -1,4 +1,7 @@
 import type { FactorBundle } from '@/services/sportqueryApi'
+import type { LeagueSlug } from '@/config/leagues'
+import { Link } from 'react-router-dom'
+import { gamePath } from '@/lib/paths'
 import { ClearStrip } from '@/ember/components/PropVisuals'
 
 /**
@@ -10,6 +13,24 @@ import { ClearStrip } from '@/ember/components/PropVisuals'
 type Rate = { label: string; games: number; hits: number | null; pct: number | null; avg: number | null }
 type Status = { name: string; status: string; detail?: string | null; observedAt?: string; withoutGames?: number; withoutAvg?: number | null; position?: string | null }
 type Recent = { date: string; opp: string | null; home: boolean | null; value: number }
+
+/** Opens the player view on this stat at this over/under threshold. */
+export type OpenPlayer = (p: { id: number; name: string; league: LeagueSlug; stat?: string; line?: number }) => void
+
+// SportQuery stat keys → player-view stat keys (config/playerStats.ts).
+const VIEW_STAT: Record<string, string> = {
+  pts: 'points', reb: 'rebounds', ast: 'assists', fg3m: 'threes', pra: 'pra', pr: 'pr', pa: 'pa', ra: 'ra',
+  payds: 'passingYards', patd: 'passingTds', ruyds: 'rushingYards', recyds: 'receivingYards', rec: 'receptions',
+}
+
+function PlayerName({ id, name, className, onOpen }: { id?: number; name: string; className: string; onOpen?: () => void }) {
+  if (!onOpen || !id) return <span className={className}>{name}</span>
+  return (
+    <button type="button" onClick={onOpen} className={`${className} text-left cursor-pointer hover:text-[#FF6B3D] hover:underline underline-offset-2`}>
+      {name} <span className="font-martian not-italic text-[11px] text-[#A8A09C]">→</span>
+    </button>
+  )
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -46,8 +67,9 @@ function LineStrip({ games, line, side }: { games: Recent[]; line: number; side:
           <div
             key={i}
             title={`${fmtDay(g.date)} ${g.home === false ? '@' : 'vs'} ${g.opp ?? ''}: ${g.value}`}
-            className={`flex-1 rounded-t-[3px] ${hit(g.value) ? 'bg-[#FF6B3D]' : 'bg-[#4A4340]'}`}
-            style={{ height: `${Math.max(5, (g.value / max) * 100)}%` }}
+            className="flex-1 rounded-t-[3px]"
+            // Same over/under colors as the player view's game-log bars.
+            style={{ height: `${Math.max(5, (g.value / max) * 100)}%`, background: hit(g.value) ? '#3FBF7F' : 'rgba(255,107,92,0.45)' }}
           />
         ))}
         <div
@@ -100,13 +122,17 @@ const ofGames = (r: { hits: number | null; games: number; avg: number | null }) 
     <span>{`avg ${r.avg ?? '—'} in ${r.games} games`}</span>
   )
 
-function PropCard({ bundle }: { bundle: FactorBundle }) {
+function PropCard({ bundle, onOpenPlayer }: { bundle: FactorBundle; onOpenPlayer?: OpenPlayer }) {
   const d = bundle.data as any
   const name: string = d.player?.name ?? bundle.title
+  const league: LeagueSlug = bundle.kind === 'nfl_prop' ? 'nfl' : 'nba'
+  const open = onOpenPlayer && d.player?.id
+    ? () => onOpenPlayer({ id: d.player.id, name, league, stat: VIEW_STAT[d.stat?.key], line: d.line?.value ?? undefined })
+    : undefined
   if (d.empty) {
     return (
       <div className="bg-[#1B1715] border border-[#2C2624] rounded-lg px-4 py-3">
-        <div className="font-chakra italic font-bold text-[17px] text-[#EFEBE9]">{name}</div>
+        <PlayerName id={d.player?.id} name={name} onOpen={open} className="font-chakra italic font-bold text-[17px] text-[#EFEBE9]" />
         <p className="font-schibsted text-[13px] text-[#C9C2BE] mt-1">{d.reason}</p>
       </div>
     )
@@ -127,7 +153,7 @@ function PropCard({ bundle }: { bundle: FactorBundle }) {
     <section aria-label={`${name} prop research`} className="bg-[#1B1715] border border-[#2C2624] rounded-lg px-4 pt-[14px] pb-3 max-w-[620px]">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-chakra italic font-bold text-[18px] leading-tight text-[#EFEBE9] truncate">{name}</div>
+          <PlayerName id={d.player?.id} name={name} onOpen={open} className="block font-chakra italic font-bold text-[18px] leading-tight text-[#EFEBE9] truncate" />
           {(where || when) && (
             <div className="font-martian text-[11px] text-[#A8A09C] mt-[3px]">
               {[where, when].filter(Boolean).join(' // ')}
@@ -240,8 +266,9 @@ const STAT_LABEL: Record<string, string> = {
   pts: 'PTS', reb: 'REB', ast: 'AST', fg3m: '3PM', payds: 'PASS YDS', patd: 'PASS TD', ruyds: 'RUSH YDS', recyds: 'REC YDS', rec: 'REC',
 }
 
-function StreakList({ bundle }: { bundle: FactorBundle }) {
+function StreakList({ bundle, onOpenPlayer }: { bundle: FactorBundle; onOpenPlayer?: OpenPlayer }) {
   const d = bundle.data as any
+  const league: LeagueSlug = d.league === 'nfl' ? 'nfl' : 'nba'
   const rows: any[] = d.rows ?? []
   return (
     <section aria-label={bundle.title} className="bg-[#1B1715] border border-[#2C2624] rounded-lg px-4 py-3 max-w-[620px]">
@@ -255,7 +282,13 @@ function StreakList({ bundle }: { bundle: FactorBundle }) {
           {rows.map((r) => (
             <li key={`${r.player_id}-${r.stat}`} className="flex items-center justify-between gap-3 py-[9px]">
               <div className="min-w-0">
-                <div className="font-schibsted text-[14px] text-[#EFEBE9] truncate">{r.name}</div>
+                <PlayerName
+                  id={r.player_id}
+                  name={r.name}
+                  // A streak rung "N+" is over N-0.5 in the player view.
+                  onOpen={onOpenPlayer && (() => onOpenPlayer({ id: r.player_id, name: r.name, league, stat: VIEW_STAT[r.stat], line: r.rung - 0.5 }))}
+                  className="block font-schibsted text-[14px] text-[#EFEBE9] truncate"
+                />
                 <div className="font-martian text-[11px] text-[#A8A09C]">
                   {r.team}
                   {r.opponent ? ` vs ${r.opponent}` : ''} // {r.depth} straight with {r.rung}+ {STAT_LABEL[r.stat] ?? r.stat}
@@ -274,6 +307,80 @@ function StreakList({ bundle }: { bundle: FactorBundle }) {
   )
 }
 
-export default function FactorCard({ bundle }: { bundle: FactorBundle }) {
-  return bundle.kind === 'streaks' ? <StreakList bundle={bundle} /> : <PropCard bundle={bundle} />
+const rec = (r: { w: number; l: number; t?: number } | null) => (r ? `${r.w}-${r.l}${r.t ? `-${r.t}` : ''}` : '—')
+const wl = (f: { wins: number; losses: number; games: number } | undefined) => (f?.games ? `${f.wins}-${f.losses}` : '—')
+const signed = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${n}` : `${n}`)
+
+/** Both sides of a team's game: records, form, venue split, market, tale of the tape, who's out. */
+function GameCard({ bundle }: { bundle: FactorBundle }) {
+  const d = bundle.data as any
+  if (d.empty) {
+    return <p className="font-schibsted text-[13px] text-[#C9C2BE]">{d.reason}</p>
+  }
+  const { away, home, odds } = d
+  const when = d.game.isNextGame ? fmtDay(d.game.date, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Tonight'
+  const tape: any[] = [...(d.offense ?? []), ...(d.defense ?? [])]
+  // Lower rank is the better side of every tape row (rank 1 = most for offense, fewest allowed for defense).
+  const edge = (a: number, h: number, side: 'a' | 'h') => ((side === 'a' ? a < h : h < a) ? 'text-[#3FBF7F]' : 'text-[#D8D2CE]')
+  const rows: [string, string, string][] = [
+    ['Record', rec(away.record), rec(home.record)],
+    ['Last 10', wl(away.last10), wl(home.last10)],
+    ['Road / home', wl(away.onRoad), wl(home.atHome)],
+    ...(d.headToHead?.games ? [['Head-to-head', String(d.headToHead.awayWins), String(d.headToHead.homeWins)] as [string, string, string]] : []),
+    ...(odds ? [['Moneyline', signed(odds.awayMl), signed(odds.homeMl)] as [string, string, string]] : []),
+    ...(odds?.spreadHome != null ? [['Spread', signed(-odds.spreadHome), signed(odds.spreadHome)] as [string, string, string]] : []),
+  ]
+  const out = (s: any) => (s.injuries ?? []).filter((i: any) => /out/i.test(i.status)).map((i: any) => i.name)
+  return (
+    <section aria-label={`${bundle.title} preview`} className="bg-[#1B1715] border border-[#2C2624] rounded-lg px-4 pt-[14px] pb-3 max-w-[620px]">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <div className="font-chakra italic font-bold text-[18px] leading-tight text-[#EFEBE9]">{away.team} @ {home.team}</div>
+          <div className="font-martian text-[11px] text-[#A8A09C] mt-[3px]">{when}{odds?.total != null ? ` // total ${odds.total}` : ''}</div>
+        </div>
+        <Link
+          to={gamePath(d.league, d.game.id)}
+          className="shrink-0 font-martian text-[11px] text-[#C9C2BE] hover:text-[#EFEBE9] border border-[#2C2624] hover:border-[#665F5D] rounded-md px-[10px] py-[5px]"
+        >
+          GAME VIEW →
+        </Link>
+      </header>
+      <table className="w-full mt-3 font-martian text-[12px] tabular-nums">
+        <thead>
+          <tr className="text-[#A8A09C] text-[10px]">
+            <th className="text-left font-normal py-1" />
+            <th className="text-right font-normal py-1 w-[30%]">{away.team}</th>
+            <th className="text-right font-normal py-1 w-[30%]">{home.team}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, a, h]) => (
+            <tr key={label} className="border-t border-[#27221F]">
+              <td className="font-schibsted text-[#A8A09C] py-[5px]">{label}</td>
+              <td className="text-right text-[#D8D2CE]">{a}</td>
+              <td className="text-right text-[#D8D2CE]">{h}</td>
+            </tr>
+          ))}
+          {tape.map((t) => (
+            <tr key={t.stat} className="border-t border-[#27221F]">
+              <td className="font-schibsted text-[#A8A09C] py-[5px]">{t.stat}</td>
+              <td className={`text-right ${edge(t.away.rank, t.home.rank, 'a')}`}>{t.away.value} <span className="text-[#8A827E]">#{t.away.rank}</span></td>
+              <td className={`text-right ${edge(t.away.rank, t.home.rank, 'h')}`}>{t.home.value} <span className="text-[#8A827E]">#{t.home.rank}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {(out(away).length > 0 || out(home).length > 0) && (
+        <p className="mt-3 pt-3 border-t border-[#27221F] font-schibsted text-[12px] text-[#A8A09C]">
+          <span className="text-[#FF6B5C] font-martian text-[11px]">OUT</span>{' '}
+          {[...out(away).map((n: string) => `${n} (${away.team})`), ...out(home).map((n: string) => `${n} (${home.team})`)].join(', ')}
+        </p>
+      )}
+    </section>
+  )
+}
+
+export default function FactorCard({ bundle, onOpenPlayer }: { bundle: FactorBundle; onOpenPlayer?: OpenPlayer }) {
+  if (bundle.kind === 'game_preview') return <GameCard bundle={bundle} />
+  return bundle.kind === 'streaks' ? <StreakList bundle={bundle} onOpenPlayer={onOpenPlayer} /> : <PropCard bundle={bundle} onOpenPlayer={onOpenPlayer} />
 }

@@ -11,16 +11,19 @@ import { checkGrounded, hasPlaceholder } from './verify'
 
 const SYSTEM = `You are SportQuery, a sharp sports-stats analyst. Answer the user's question using ONLY the numbers in DATA.
 Format (light markdown):
-- First line: the direct answer in one sentence; bold the key names and numbers (**Luka Dončić**, **7 of 10**).
-- Then up to 4 bullets ("- ") with the strongest factors, each with its sample size ("4 of his last 5", "in 6 games vs HOU").
+- answer: the direct answer in one sentence; bold the key names and numbers (**Luka Dončić**, **7 of 10**).
+- bullets: the evidence, 2-4 items (none for a single plain fact), each one short line with its numbers and sample size ("4 of his last 5", "in 6 games vs HOU"). No leading dash.
 - If anything argues the other way, one bullet for it.
 - If DATA lists stale sources, end with a bullet naming them and the date from asOf.
 Rules:
 - Never state a number that is not in DATA, CONTEXT or the question. Do not compute new averages or percentages; pct is a fraction (0.7 = 70%).
-- Never predict or say a player "will" hit; describe the evidence.
+- Never predict or say a player "will" hit or a team "will" win; describe the evidence.
+- For a prop, the lean follows the hit rates: call the over likely only if the last-10 and season rates are both above 50% (the under: both below); if they disagree, say it is mixed. Use the given hit counts; never count games from the recent list yourself.
+- For a game (a factor with home/away): first line says which side the evidence leans to, then 3-4 bullets with numbers: season records and last-10 form, the home team's home and the road team's road record, the biggest offense/defense rank gaps (rank N of teamCount), key players OUT, and the spread/moneyline when odds are given. Say "favored" only about the market, and only when odds are given.
 - Defense ranks: 1 = allows the fewest (toughest); the highest number = allows the most (best matchup for the offense).
 - For lists of rows, summarize what they show; state a count only as given in rowCount.
-- No SQL, table or column names, no headings, under 130 words.
+- Refer to players by full or last name, never first name alone.
+- No SQL, table or column names, ids or rowCount wording, no headings, under 130 words.
 follow_ups: 2-3 short next questions about the same players/teams (stats, splits, matchups, props).`
 
 const SCHEMA = {
@@ -29,9 +32,10 @@ const SCHEMA = {
     type: 'object',
     properties: {
       answer: { type: 'string' },
+      bullets: { type: 'array', items: { type: 'string' } },
       follow_ups: { type: 'array', items: { type: 'string' } },
     },
-    required: ['answer', 'follow_ups'],
+    required: ['answer', 'bullets', 'follow_ups'],
     additionalProperties: false,
   },
 }
@@ -90,6 +94,16 @@ function propTemplate(b: FactorBundle): string {
   return lines.slice(0, 4).join('\n')
 }
 
+function gameTemplate(b: FactorBundle): string {
+  const d = b.data as any
+  if (d.empty) return d.reason
+  const rec = (r: any) => (r ? `${r.w}-${r.l}${r.t ? `-${r.t}` : ''}` : '—')
+  const lines = [`**${b.title}** (${d.game.date}): ${d.away.team} ${rec(d.away.record)}, ${d.home.team} ${rec(d.home.record)}.`]
+  for (const s of [d.away, d.home]) lines.push(`- ${s.team} last ${s.last10.games}: ${s.last10.wins}-${s.last10.losses}`)
+  if (d.odds?.spreadHome != null) lines.push(`- Spread: ${d.home.team} ${d.odds.spreadHome > 0 ? '+' : ''}${d.odds.spreadHome}`)
+  return lines.join('\n')
+}
+
 function streakTemplate(b: FactorBundle): string {
   const d = b.data as any
   if (d.empty) return d.reason
@@ -108,14 +122,15 @@ function rowsTemplate(rows: Record<string, unknown>[]): string {
       .filter(([k, v]) => typeof v === 'number' || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && !/id$/.test(k)))
       .filter(([k]) => !/(^|_)id$/.test(k))
       .slice(0, 3)
-      .map(([k, v]) => `${k.replace(/_/g, ' ')} ${v}`)
+      // Raw SQL floats (z-scores) arrive with 16 decimals; no one reads those.
+      .map(([k, v]) => `${k.replace(/_/g, ' ')} ${Math.round(Number(v) * 100) / 100}`)
     lines.push(`- **${rowLabel(r)}**${nums.length ? `: ${nums.join(', ')}` : ''}`)
   }
   return lines.join('\n')
 }
 
 export function templateAnswer(input: AnswerInput): string {
-  const parts = input.factors.map((b) => (b.kind === 'streaks' ? streakTemplate(b) : propTemplate(b)))
+  const parts = input.factors.map((b) => (b.kind === 'streaks' ? streakTemplate(b) : b.kind === 'game_preview' ? gameTemplate(b) : propTemplate(b)))
   if (input.rows.length) parts.push(rowsTemplate(input.rows))
   if (input.notice) parts.push(input.notice)
   return parts.join('\n\n')
@@ -169,7 +184,7 @@ export async function writeAnswer(input: AnswerInput, deps: AnswerDeps): Promise
   let regenerated = false
   let lastUngrounded: string[] = []
   for (let attempt = 0; attempt < 2; attempt++) {
-    const out = await deps.chat<{ answer: string; follow_ups: string[] }>({
+    const raw = await deps.chat<{ answer: string; bullets?: string[]; follow_ups: string[] }>({
       system: SYSTEM,
       messages,
       schema: SCHEMA,
@@ -177,6 +192,8 @@ export async function writeAnswer(input: AnswerInput, deps: AnswerDeps): Promise
       usage: deps.usage,
       maxTokens: 1200,
     })
+    // Bullets are a schema field: asked for in prose, the model returned one line.
+    const out = { ...raw, answer: [raw.answer.trim(), ...(raw.bullets ?? []).slice(0, 5).map((b) => `- ${b.replace(/^[-•]\s*/, '')}`)].join('\n') }
     const g = checkGrounded(out.answer, sources)
     const placeholder = hasPlaceholder(out.answer)
     if (g.ok && !placeholder) {

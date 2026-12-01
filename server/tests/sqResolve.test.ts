@@ -26,6 +26,7 @@ export const idx = buildIndex(
     P(14, 'Bub Means', 'NO', 'nfl', 10, 'WR'),
     P(15, 'Zach Aston-Reese', 'TOR', 'nhl', 10, 'C'),
     P(16, 'Nikola Jokić', 'DEN', 'nba', 900, 'C'),
+    P(17, 'Ryan Wingo', 'NYG', 'nfl', 10, 'WR'),
   ],
   [
     T(101, 'LAL', 'Los Angeles Lakers', 'Los Angeles', 'nba'),
@@ -76,7 +77,7 @@ describe('matchEntities', () => {
   })
 
   it('follow-up chatter and stat abbreviations are not names', () => {
-    for (const q of ['try again', 'i mean this season', 'how about ast allowed', 'well do the math'])
+    for (const q of ['try again', 'i mean this season', 'how about ast allowed', 'well do the math', 'could they win tonight'])
       expect(matchEntities(q, idx).players, q).toEqual([])
   })
 

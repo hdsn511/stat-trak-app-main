@@ -1,5 +1,5 @@
 import type { chatJson } from './llm'
-import { userLine } from './resolve/text'
+import { GAME_WORDS, userLine } from './resolve/text'
 import type { Intent, LlmUsage, Plan, PlaybookName, ResolvedContext } from './types'
 
 /**
@@ -9,7 +9,7 @@ import type { Intent, LlmUsage, Plan, PlaybookName, ResolvedContext } from './ty
  */
 
 const INTENTS: Intent[] = ['prop_research', 'player_stats', 'game_lookup', 'team_lookup', 'streaks', 'leaders', 'compare', 'trend', 'freeform', 'chat']
-const PLAYBOOKS: PlaybookName[] = ['nba_prop', 'nfl_prop', 'streaks']
+const PLAYBOOKS: PlaybookName[] = ['nba_prop', 'nfl_prop', 'streaks', 'game_preview']
 
 const GREETING = /^\s*(hi|hello|hey|yo|sup|hiya|thanks|thank you|thx|ty|cool|ok|okay)\b[\s!.?]*$/i
 const PROP_WORDS = /\b(over|under|line|lines|prop|props|hit|hitting|clear|exceed|favor|favour|safer|safe play|bet|lock)\b/i
@@ -30,7 +30,7 @@ Pick exactly one intent:
 - trend: who is trending up or down recently
 - freeform: anything else that needs data
 - chat: no data needed (meta question, clarification, thanks)
-Set playbook to "nba_prop" or "nfl_prop" only for prop_research in that sport, "streaks" only for streaks, else null.
+Set playbook to "nba_prop" or "nfl_prop" only for prop_research in that sport, "streaks" only for streaks, "game_preview" for a named team's upcoming game (who wins, preview, spread), else null.
 Set needsSql true whenever data must be fetched and no playbook applies.
 stat: the stat key if one is clear, else null. line: the numeric line if given, else null. window: N for "last N games", else null.
 The CONTEXT block lists what code already resolved (players, teams, league, date). Trust it.`
@@ -71,7 +71,8 @@ function coerce(p: Plan, ctx: ResolvedContext): Plan {
   const ok =
     pb === null ||
     (pb === 'streaks' && (ctx.league === 'nba' || ctx.league === 'nfl')) ||
-    (pb !== 'streaks' && pb === propPlaybook(ctx) && ctx.players.length > 0 && (p.stat ?? ctx.stat) !== null)
+    (pb === 'game_preview' && ctx.teams.length > 0 && ctx.players.length === 0 && !!(ctx.game ?? ctx.nextGame)) ||
+    (pb !== 'streaks' && pb !== 'game_preview' && pb === propPlaybook(ctx) && ctx.players.length > 0 && (p.stat ?? ctx.stat) !== null)
   if (ok) return p
   return { ...p, intent: 'freeform', playbook: null, needsSql: true }
 }
@@ -96,6 +97,10 @@ export async function planTurn(
   // "what about his rebounds" after a prop question is still prop research.
   if (pb && ctx.stat && prevPlan?.intent === 'prop_research' && ctx.players.length >= 1 && ctx.players.length <= 3 && sameLeague) {
     return { intent: 'prop_research', playbook: pb, ...base, needsSql: false }
+  }
+  // "could the bucks win tonight", "lakers vs rockets preview": a team's game, no player.
+  if (ctx.teams.length > 0 && ctx.players.length === 0 && (ctx.game ?? ctx.nextGame) && GAME_WORDS.test(text)) {
+    return { intent: 'game_lookup', playbook: 'game_preview', ...base, needsSql: false }
   }
   if (STREAK_WORDS.test(text) && (ctx.league === 'nba' || ctx.league === 'nfl')) {
     return { intent: 'streaks', playbook: 'streaks', ...base, needsSql: false }

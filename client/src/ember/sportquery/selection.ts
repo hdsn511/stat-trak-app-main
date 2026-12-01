@@ -1,4 +1,5 @@
 import type { LeagueSlug } from '@/config/leagues'
+import type { PlayerFilters } from '@/ember/player/types'
 
 /**
  * What the detail pane is showing. SportQuery covers all four sports, so a
@@ -16,4 +17,6 @@ export type Selection = {
   query: string
   /** Which assistant turn the row came from, so only that card highlights. */
   turnId: string
+  /** Exact stat/line to open on (factor cards); wins over what the query text implies. */
+  filters?: Partial<PlayerFilters>
 }

@@ -119,6 +119,9 @@ export function userLine(n: number): number {
   return Number.isInteger(n) ? n - 0.5 : n
 }
 
+/** A question about a team's game itself: who wins, the spread, the preview. */
+export const GAME_WORDS = /\b(win|wins|winning|beat|beats|lose|loses|losing|cover|covers|spread|moneyline|ml|favou?red|underdogs?|upset|preview|matchup|who wins|chances?)\b/i
+
 const LEAGUE_WORD = /\b(nba|mlb|nfl|nhl)\b/
 const STAT_LEAGUE: [League, RegExp][] = [
   ['nfl', /\b(yards|yds|touchdowns?|tds?|receptions?|catches|sacks?|interceptions?|passing|rushing|receiving|quarterbacks?|qbs?|wide receivers?|tight ends?|running backs?)\b/],

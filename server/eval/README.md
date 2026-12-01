@@ -37,14 +37,14 @@ every later run prints its numbers next to the baseline.
 
 ## Status
 
-2026-11-30, 389 turns (`results/v1-baseline.json`, `results/v2-2.json`). All gates pass:
+2026-11-30 (`results/v1-baseline.json` on 389 turns; `results/v2-4.json` on 409, after game previews and bulleted answers). All gates pass:
 
-| | v1 | v2-2 |
+| | v1 | v2-4 |
 |---|---|---|
-| noData + zeroRows | 207 | 165 |
+| noData + zeroRows | 207 | 163 |
 | placeholder | 22 | 0 |
-| ungroundedTurns | 113 (29%) | 7 (1.8%) |
-| p95 | 1.8 s | 2.7 s |
+| ungroundedTurns | 113 (29%) | 6 (1.5%) |
+| p95 | 1.8 s | 3.0 s |
 
 About half of v2's noData turns are chat or out-of-scope questions ("hello",
 "ping test", opinions) answered with the help text. The v1 code is deleted, so

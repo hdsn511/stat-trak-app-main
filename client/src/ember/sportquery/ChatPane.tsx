@@ -88,7 +88,21 @@ function AssistantBlock({
       )}
 
       {turn.factors.map((b, i) => (
-        <FactorCard key={i} bundle={b} />
+        <FactorCard
+          key={i}
+          bundle={b}
+          onOpenPlayer={(p) =>
+            onSelect({
+              kind: 'player',
+              playerId: p.id,
+              league: p.league,
+              name: p.name,
+              query: turn.query,
+              turnId: turn.id,
+              filters: { ...(p.stat ? { stat: p.stat } : {}), ...(p.line !== undefined ? { line: p.line, lineTouched: true } : {}) },
+            })
+          }
+        />
       ))}
 
       {turn.notice && <Notice tone="warn">{turn.notice}</Notice>}

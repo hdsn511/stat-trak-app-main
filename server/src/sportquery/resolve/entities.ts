@@ -83,6 +83,7 @@ const STOP = new Set(
     'mean means meant but case price prices rush again try tried sample strong cant math one ones slate card ' +
     'cards gain gains filler regular backs you your yours our ours mine dont wont value values calculate calc ' +
     'explain table row rows splits split standings moneyline spread totals run runs cover leagues sure ' +
+    'win wins won winning beat beats lose loses lost losing upset chances favored ' +
     // stat abbreviations ("ast" → Aston-Reese)
     'pts reb ast blk stl tov pra usg pct fga fgm fta ftm tpa tpm yds'
   ).split(' ')

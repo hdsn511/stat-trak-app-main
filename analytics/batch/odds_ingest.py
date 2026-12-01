@@ -10,6 +10,10 @@ DraftKings). "Live Odds" entries are in-game lines and are ignored.
 CLI:
     python -m analytics.batch.odds_ingest --league nba --season 2025
     python -m analytics.batch.odds_ingest --league nfl            # every season
+    python -m analytics.batch.odds_ingest --league nba --upcoming # today + tomorrow (ET)
+
+Finished games from the last 3 days are always refetched, so a pre-game line
+stored by --upcoming is replaced by the closing line once the game is final.
 """
 
 from __future__ import annotations
@@ -18,6 +22,8 @@ import argparse
 import statistics
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -92,11 +98,17 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--league", choices=sorted(CFG), required=True)
     ap.add_argument("--season", type=int)
+    ap.add_argument("--upcoming", action="store_true", help="pre-game lines for today + tomorrow (ET)")
     args = ap.parse_args()
+    today = datetime.now(ZoneInfo("America/New_York")).date()
     lid, sport, col = CFG[args.league]
     games, page = [], 0
     while True:
-        q = supabase.table("games").select(f"id,{col}").eq("league_id", lid).eq("status", 2).order("id")
+        q = supabase.table("games").select(f"id,{col},game_date").eq("league_id", lid).order("id")
+        if args.upcoming:
+            q = q.eq("status", 0).gte("game_date", str(today)).lte("game_date", str(today + timedelta(days=1)))
+        else:
+            q = q.eq("status", 2)
         if args.season:
             q = q.eq("season", args.season)
         b = q.range(page * 1000, page * 1000 + 999).execute().data or []
@@ -112,13 +124,15 @@ def main() -> int:
         if len(b) < 1000:
             break
         page += 1
-    todo = [g for g in games if g.get(col) and g["id"] not in have]
+    recent = str(today - timedelta(days=3))
+    todo = [g for g in games if g.get(col) and (args.upcoming or g["id"] not in have or str(g["game_date"]) >= recent)]
+    now = datetime.now(timezone.utc).isoformat()
     print(f"[odds:{args.league}] {len(todo)} game(s) to fetch ({len(games)-len(todo)} done/no id)")
     rows, miss = [], 0
     with ThreadPoolExecutor(max_workers=6) as ex:
         for i, (g, res) in enumerate(zip(todo, ex.map(fetch, [(sport, args.league, str(g[col])) for g in todo])), 1):
             if res:
-                rows.append({"game_id": g["id"], "league_id": lid, **res})
+                rows.append({"game_id": g["id"], "league_id": lid, **res, "fetched_at": now})
             else:
                 miss += 1
             if len(rows) >= BATCH_SIZE:

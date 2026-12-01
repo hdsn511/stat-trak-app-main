@@ -55,6 +55,12 @@ jobs:
           python -m analytics.batch.espn_props_ingest --league nba --upcoming
           python -m analytics.batch.espn_props_ingest --league nfl --upcoming
 
+      # Game odds (spread / total / moneyline) for today + tomorrow: SportQuery's
+      # game previews and the game view's market line.
+      - name: Upcoming game odds (NBA, NFL, NHL)
+        if: always()
+        run: for lg in nba nfl nhl; do python -m analytics.batch.odds_ingest --league "$lg" --upcoming; done
+
       # SportQuery's player_status table (ESPN injuries feed, full snapshot per
       # run). Independent of the Python check above, so it runs even if that fails.
       - uses: actions/setup-node@v4

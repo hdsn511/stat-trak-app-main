@@ -12,6 +12,7 @@ import { realPlaybookDeps } from './playbooks/data'
 import { nbaPropResearch } from './playbooks/nbaProp'
 import { nflPropResearch } from './playbooks/nflProp'
 import { streakBundle } from './playbooks/streaks'
+import { gamePreviewBundle } from './playbooks/gamePreview'
 import { findGame, findNextGame, resolve, todayEt } from './resolve'
 import { loadEntityIndex } from './resolve/entities'
 import { lastGoodContext } from './state'
@@ -65,6 +66,7 @@ const STAT_WORD: Record<string, string> = {
 }
 
 function fetchLabel(ctx: ResolvedContext, plan: Plan): string {
+  if (plan.playbook === 'game_preview') return `Pulling the ${ctx.teams.map((t) => t.abbr).join(' & ')} game preview`
   if (plan.playbook === 'streaks') return `Scanning active ${ctx.league?.toUpperCase() ?? ''} streaks`.replace(/\s+/g, ' ')
   const names = ctx.players.map((p) => p.name).join(' & ')
   const stat = plan.stat ?? ctx.stat
@@ -145,8 +147,8 @@ export async function runTurn(input: TurnInput, deps: PipelineDeps, emit: (e: Tu
     trace.playbook = plan.playbook
     try {
       factors = await timed('playbook', () =>
-        plan.playbook === 'streaks'
-          ? Promise.all([deps.playbook('streaks', null, ctx, plan)])
+        plan.playbook === 'streaks' || plan.playbook === 'game_preview'
+          ? Promise.all([deps.playbook(plan.playbook, null, ctx, plan)])
           : Promise.all(ctx.players.slice(0, 3).map((p) => deps.playbook(plan.playbook!, p, ctx, plan)))
       )
     } catch (err) {
@@ -179,7 +181,7 @@ export async function runTurn(input: TurnInput, deps: PipelineDeps, emit: (e: Tu
   }
 
   const decorated = await deps.decorateRows(rows).catch(() => ({ rows, shape: 'generic' }))
-  const shape = factors.length ? (factors[0]!.kind === 'streaks' ? 'streaks' : 'prop_research') : decorated.shape
+  const shape = factors.length ? (factors[0]!.kind === 'nba_prop' || factors[0]!.kind === 'nfl_prop' ? 'prop_research' : factors[0]!.kind) : decorated.shape
   return finish({ answer: answer.text, rows: decorated.rows, shape, factors, followUps: answer.followUps, sql }, null, notice)
 }
 
@@ -194,6 +196,10 @@ export function defaultDeps(): PipelineDeps {
     plan: planTurn,
     async playbook(kind, player, ctx, plan) {
       const today = todayEt()
+      if (kind === 'game_preview') {
+        const g = ctx.game ?? ctx.nextGame
+        return layered(`pb:game:${g?.id ?? 'none'}:${today}`, 600, () => gamePreviewBundle(ctx))
+      }
       if (kind === 'streaks') return layered(`pb:streaks:${ctx.league}:${ctx.stat}:${today}`, 600, () => streakBundle(ctx))
       const d = realPlaybookDeps(await loadEntityIndex(), today)
       const key = `pb:${kind}:${player!.id}:${ctx.game?.id ?? ctx.nextGame?.id ?? 'none'}:${plan.stat ?? ctx.stat}:${plan.line ?? ctx.line}:${ctx.overUnder}:${today}`

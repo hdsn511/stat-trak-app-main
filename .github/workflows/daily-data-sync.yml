@@ -205,12 +205,16 @@ jobs:
 
       # ESPN main-market prop lines for finished games (latest season; the last 3
       # days are refetched so closing lines replace pre-game ones). Not a gate.
-      - name: ESPN prop lines (NBA, NFL)
+      - name: ESPN prop lines + game odds
         if: ${{ !cancelled() && (env.LEAGUE == 'all' || env.LEAGUE == 'nba' || env.LEAGUE == 'nfl') }}
         continue-on-error: true
         run: |
           python -m analytics.batch.espn_props_ingest --league nba
           python -m analytics.batch.espn_props_ingest --league nfl
+          # Closing game odds for this season's finished games (seasons are labelled by
+          # their start year; Aug-Dec starts a new one).
+          S=$(date -u +%Y); [ "$(date -u +%-m)" -lt 8 ] && S=$((S-1))
+          for lg in nba nfl nhl; do python -m analytics.batch.odds_ingest --league "$lg" --season "$S"; done
 
       - name: Compute NBA trends
         id: nba_trends

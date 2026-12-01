@@ -3,7 +3,7 @@ import { layered } from '../cache'
 import { mergeContext } from '../state'
 import type { GameRef, League, ResolvedContext, TeamRef } from '../types'
 import { matchEntities, type EntityIndex } from './entities'
-import { inferLeague, leagueHint, parseDateWords, parseStatLine } from './text'
+import { GAME_WORDS, inferLeague, leagueHint, parseDateWords, parseStatLine } from './text'
 
 export interface ResolveDeps {
   index: EntityIndex
@@ -65,7 +65,7 @@ export async function resolve(text: string, prev: ResolvedContext | null, deps: 
   const named = ctx.teams.find((t) => t.id !== subjectTeam?.id)
   if (named && player) ctx.opponent = named
 
-  const wantsGame = ctx.dateWord !== null || ctx.stat !== null || ctx.line !== null
+  const wantsGame = ctx.dateWord !== null || ctx.stat !== null || ctx.line !== null || (!player && GAME_WORDS.test(text))
   if (subjectTeam && wantsGame && !ctx.game) {
     const date = ctx.date ?? todayEt
     ctx.game = await deps.findGame(subjectTeam.id, date)

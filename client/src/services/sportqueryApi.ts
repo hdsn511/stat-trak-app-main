@@ -15,7 +15,7 @@ export type SessionSummary = {
 }
 
 /** Shape the server detected for a result set; drives which card renders. */
-export type ResultShape = 'player_trends' | 'player_games' | 'picks' | 'lines' | 'generic' | 'prop_research' | 'streaks'
+export type ResultShape = 'player_trends' | 'player_games' | 'picks' | 'lines' | 'generic' | 'prop_research' | 'streaks' | 'game_preview'
 
 export type League = 'nba' | 'mlb' | 'nfl' | 'nhl'
 
@@ -37,7 +37,7 @@ export interface ResolvedContext {
 
 /** Everything a playbook computed for one player (or the streak list). */
 export interface FactorBundle {
-  kind: 'nba_prop' | 'nfl_prop' | 'streaks'
+  kind: 'nba_prop' | 'nfl_prop' | 'streaks' | 'game_preview'
   title: string
   asOf: Record<string, string>
   stale: string[]

@@ -8,6 +8,15 @@ const usage = (): LlmUsage => ({ calls: 0, promptTokens: 0, completionTokens: 0 
 const ctx = (over: Partial<ResolvedContext>): ResolvedContext => ({ ...emptyContext(), ...over })
 
 describe('planTurn', () => {
+  it("routes 'could the bucks win tonight' to the game preview without llm", async () => {
+    const chat = vi.fn()
+    const mil = { id: 13, abbr: 'MIL', name: 'Milwaukee Bucks', league: 'nba' as const }
+    const game = { id: 32990, date: '2026-11-30', homeTeamId: 13, awayTeamId: 24, time: null }
+    const plan = await planTurn('could the bucks win tonight', ctx({ league: 'nba', teams: [mil], game }), [], { chat, usage: usage() })
+    expect(plan).toMatchObject({ intent: 'game_lookup', playbook: 'game_preview' })
+    expect(chat).not.toHaveBeenCalled()
+  })
+
   it('routes luka points line to nba_prop without llm', async () => {
     const chat = vi.fn()
     const plan = await planTurn(

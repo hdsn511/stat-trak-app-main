@@ -11,6 +11,13 @@ import { playerPath } from '@/lib/paths'
 import { parseQueryFilters } from './queryFilters'
 import type { Selection } from './selection'
 
+/** Query-text filters, overridden by exact ones a card passed (dropping a stat this league lacks). */
+function seedFilters(query: string, statKeys: string[], exact?: Selection['filters']) {
+  const out = { ...parseQueryFilters(query, statKeys), ...exact }
+  if (out.stat && !statKeys.includes(out.stat)) delete out.stat
+  return out
+}
+
 const isLeague = (s: string | undefined): s is LeagueSlug => LEAGUES.some((l) => l.slug === s)
 
 interface DetailPaneProps {
@@ -88,7 +95,7 @@ export default function DetailPane({ selection, onClose }: DetailPaneProps) {
           mode="panel"
           // Seed the filters from the question that surfaced this row, so the
           // panel opens on the stat and window the user actually asked about.
-          initialFilters={parseQueryFilters(query, statKeys)}
+          initialFilters={seedFilters(query, statKeys, selection.filters)}
         />
       )}
     </div>

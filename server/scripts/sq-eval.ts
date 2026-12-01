@@ -160,8 +160,8 @@ async function main() {
       const start = Date.now()
       try {
         const r = await session.turn(t.q)
-        // The canned help/greeting replies quote an example question ("Luka over 30.5").
-        const sources = [r.rows, r.factors, t.q, 'Luka over 30.5 points tonight']
+        // Mirrors the live verifier's sources: the canned help text quotes "Luka over 30.5", and answers may state the row count.
+        const sources = [r.rows, r.factors, t.q, 'Luka over 30.5 points tonight', { rowCount: r.rows.length }]
         records.push({
           conv: conv.id,
           source: conv.source,

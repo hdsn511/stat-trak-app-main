@@ -52,7 +52,7 @@ export type Intent =
   | 'freeform'
   | 'chat'
 
-export type PlaybookName = 'nba_prop' | 'nfl_prop' | 'streaks'
+export type PlaybookName = 'nba_prop' | 'nfl_prop' | 'streaks' | 'game_preview'
 
 export interface Plan {
   intent: Intent

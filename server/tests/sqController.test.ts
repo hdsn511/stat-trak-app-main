@@ -35,7 +35,7 @@ function fakeRes() {
     end: vi.fn(),
   }
 }
-const req = (body: unknown) => ({ body, get: () => 'client-1' }) as any
+const req = (body: unknown) => ({ body, sqUser: { id: 'client-1' } }) as any
 
 const events = (frames: string[]) => frames.filter((f) => f.startsWith('event:')).map((f) => f.slice(7).trim())
 

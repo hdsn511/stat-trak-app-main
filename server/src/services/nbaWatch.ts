@@ -14,7 +14,7 @@
 // stale.
 
 import { supabaseAdmin } from '../config/supabaseAdmin';
-import type { LeagueConfig } from '../config/leagues';
+import { seasonStartFor, type LeagueConfig } from '../config/leagues';
 import { sportsDay } from '../utils/dateQueries';
 import { hasLadder, ladder, statKey } from '../utils/kalshiLadder';
 
@@ -117,10 +117,14 @@ export async function matchupFactors(lg: LeagueConfig): Promise<Map<number, Reco
   if (!cfg) return new Map();
   const cols = cfg.cols;
 
-  const since = day(sportsDay(), -cfg.matchupDays);
+  // Rolling window, but never before this season's start: preseason rotations and last
+  // season's rosters said nothing about how a defense plays now.
+  const window = day(sportsDay(), -cfg.matchupDays);
+  const seasonStart = seasonStartFor(lg);
+  const since = window > seasonStart ? window : seasonStart;
   const games = await paged<any>((from) =>
     supabaseAdmin.from('games').select('id,home_team_id,away_team_id').eq('league_id', lg.leagueId)
-      .eq('status', 2).gte('game_date', since).order('id').range(from, from + 999));
+      .eq('status', 2).in('game_type', lg.gameTypes).gte('game_date', since).order('id').range(from, from + 999));
   const oppOf = new Map<string, number>();     // `${gameId}:${teamId}` -> opponent
   for (const g of games) {
     oppOf.set(`${g.id}:${g.home_team_id}`, g.away_team_id);
@@ -218,11 +222,13 @@ export interface WatchRow {
   matchup: Matchup | null;
 }
 
-export interface Candidate extends Omit<WatchRow, 'name' | 'team' | 'ext_id' | 'opponent' | 'matchup'> { listed: boolean }
+/** `mf` is the opponent's matchup factor for this stat (1 = neutral), applied to strength. */
+export interface Candidate extends Omit<WatchRow, 'name' | 'team' | 'ext_id' | 'opponent' | 'matchup'> { listed: boolean; mf?: number }
 
-/** Depth (capped at 10) weighted by how close the rung is to the player's level. */
-export function strength(c: Pick<Candidate, 'depth' | 'rung' | 'l10_avg'>): number {
-  return Math.min(c.depth, 10) * Math.min(c.rung / Math.max(c.l10_avg, 0.1), 1);
+/** Run length (up to the 15-game look-back) x how close the rung is to the player's level x matchup. */
+export function strength(c: Pick<Candidate, 'depth' | 'rung' | 'l10_avg' | 'mf'>): number {
+  const mf = Math.min(Math.max(c.mf ?? 1, 0.85), 1.15);
+  return Math.min(c.depth, 15) * Math.min(c.rung / Math.max(c.l10_avg, 0.1), 1) * mf;
 }
 
 export type StreakRules = Pick<WatchConfig, 'minDepth' | 'minRung' | 'minRelative'>;
@@ -275,6 +281,13 @@ export function selectWatch<T extends Candidate>(cands: T[], size = WATCH_SIZE, 
   return out;
 }
 
+/** Preseason game ids in the window: exhibition box scores must not count toward streaks. */
+export async function preseasonGameIds(leagueId: number, since: string, until: string): Promise<Set<number>> {
+  const { data } = await supabaseAdmin.from('games').select('id')
+    .eq('league_id', leagueId).eq('game_type', 'preseason').gte('game_date', since).lt('game_date', until);
+  return new Set((data ?? []).map((g: any) => g.id as number));
+}
+
 export async function buildStreakWatch(lg: LeagueConfig): Promise<{ date: string | null; rows: WatchRow[] }> {
   const cfg = watchConfig(lg);
   if (!cfg) return { date: null, rows: [] };
@@ -300,6 +313,7 @@ export async function buildStreakWatch(lg: LeagueConfig): Promise<{ date: string
 
   const values = new Map<number, Record<string, number[]>>();
   const since = day(date, -cfg.lookbackDays);
+  const exhibition = await preseasonGameIds(lg.leagueId, since, date);
   for (let i = 0; i < ids.length; i += 100) {
     const rows = await paged<any>((from) =>
       supabaseAdmin.from(lg.statsTable)
@@ -307,7 +321,7 @@ export async function buildStreakWatch(lg: LeagueConfig): Promise<{ date: string
         .in('player_id', ids.slice(i, i + 100)).gte('game_date', since).lt('game_date', date)
         .order('game_date', { ascending: false }).order('game_id').order('player_id').range(from, from + 999));
     for (const r of rows) {
-      if (!cfg.played(r)) continue;
+      if (!cfg.played(r) || exhibition.has(r.game_id)) continue;
       const v = values.get(r.player_id) ?? Object.fromEntries(Object.keys(cols).map((k) => [k, [] as number[]]));
       if (Object.values(v)[0]!.length >= cfg.history) continue;
       for (const [s, col] of Object.entries(cols)) v[s]!.push(Number(r[col] ?? 0));
@@ -316,25 +330,29 @@ export async function buildStreakWatch(lg: LeagueConfig): Promise<{ date: string
   }
 
   const listed = await listedRungs(lg, date, ids);
+  const factors = await matchupFactors(lg);
+  const playerById = new Map(roster.map((p: any) => [p.id, p]));
   const cands: Candidate[] = [];
   for (const [pid, byStat] of values) {
     let best: Candidate | null = null;
+    const teamId = idOf.get(((playerById.get(pid) as any)?.team ?? '').toUpperCase());
+    const oppId = teamId != null ? oppOf.get(teamId) : undefined;
     for (const s of Object.keys(cols)) {
       const l = listed.get(`${pid}:${s}`);
       const rungs = l?.length ? l : (ladder(lg.slug, s) ?? []).map((rung) => ({ rung, price: null }));
-      const c = bestStreak(s, byStat[s]!, rungs, !!l?.length, cfg);
+      const c0 = bestStreak(s, byStat[s]!, rungs, !!l?.length, cfg);
+      const c = c0 && { ...c0, mf: oppId != null ? (factors.get(oppId)?.[s]?.factor ?? 1) : 1 };
       if (c && (!best || byStreakStrength(c, best) < 0)) best = { ...c, player_id: pid };
     }
     if (best) cands.push(best);
   }
   const chosen = selectWatch(cands);
-  const factors = await matchupFactors(lg);
   const byId = new Map(roster.map((p: any) => [p.id, p]));
   const rows: WatchRow[] = chosen.map((c) => {
     const p: any = byId.get(c.player_id);
     const teamId = idOf.get((p?.team ?? '').toUpperCase());
     const opp = teamId != null ? oppOf.get(teamId) : undefined;
-    const { listed: _listed, ...rest } = c;
+    const { listed: _listed, mf: _mf, ...rest } = c;
     return {
       ...rest,
       name: p?.name ?? 'Unknown',

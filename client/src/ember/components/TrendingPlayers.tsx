@@ -4,7 +4,7 @@ import YesterdayResults from './YesterdayResults'
 import ModuleCard from './ModuleCard'
 import CardRecord from './CardRecord'
 import SuggestionRow from './SuggestionRow'
-import { PropTicket, ResultMark, TrendBars } from './PropVisuals'
+import { ImpliedOddsNote, PropTicket, ResultMark, TrendBars } from './PropVisuals'
 import { EmptyState } from './EntityState'
 
 export type TrendingRow = {
@@ -58,7 +58,7 @@ export default function TrendingPlayers({
   return (
     <ModuleCard
       title="TRENDING PLAYERS"
-      headerRight={<CardRecord meta={meta} label="YESTERDAY'S CARD" record={yesterday} />}
+      headerRight={<CardRecord meta={meta} label="YESTERDAY'S RECORD" record={yesterday} />}
       className={`sugg-card ${className}`}
     >
       {rows.length === 0 && <EmptyState label={emptyLabel} compact />}
@@ -135,6 +135,7 @@ export default function TrendingPlayers({
         )
       })}
       <YesterdayResults league={rows[0]?.league ?? 'nba'} set={results} />
+      <ImpliedOddsNote />
     </ModuleCard>
   )
 }

@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { dailyLeagueChips } from '@/ember/sportquery/suggestions'
 import { AskBar, LiveTicker, QueryChips, StreakWatch, TrendingPlayers } from '@/ember/components'
 import StandingsCard from '@/ember/nba/StandingsCard'
 import PicksCard from '@/ember/league/PicksCard'
@@ -84,7 +85,7 @@ export default function LeaguePage({ config }: LeaguePageProps) {
           <div className="ml-auto w-full max-w-[640px]">
             <AskBar placeholder={config.askPlaceholder} onSubmit={openQuery} />
             <div className="mt-3 [&>div]:justify-end">
-              <QueryChips variant="paper" chips={config.chips} onSelect={openQuery} />
+              <QueryChips variant="paper" chips={dailyLeagueChips(config.slug)} onSelect={openQuery} />
             </div>
           </div>
         </div>
@@ -121,20 +122,20 @@ export default function LeaguePage({ config }: LeaguePageProps) {
           <TrendingPlayers
             rows={trending.slice(0, pairLen)}
             className="h-full"
-            meta={config.slug === 'nfl' ? 'RECENT VS SEASON' : 'LAST 10 VS SEASON'}
+            meta="BARS: RECENT FORM VS SEASON"
             results={results.data?.trending}
             emptyLabel={
               loading
                 ? 'LOADING TRENDS…'
                 : // Trends compare the last 10 games with the season, so early in a
                   // season the list is legitimately empty — say so.
-                  `NO ${config.name} TRENDS YET — THEY START ONCE PLAYERS HAVE 10 GAMES THIS SEASON`
+                  `NO ${config.name} TRENDS YET — THEY START ONCE PLAYERS HAVE ENOUGH GAMES THIS SEASON`
             }
           />
           <StreakWatch
             rows={streaks.slice(0, pairLen)}
             className="h-full"
-            meta="KALSHI LINES"
+            meta="BARS: LAST 10 GAMES VS LINE"
             results={results.data?.streak}
             emptyLabel={loading ? 'LOADING STREAKS…' : `NO ACTIVE ${config.name} STREAKS`}
           />

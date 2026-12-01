@@ -36,7 +36,7 @@ const msg = {
 function res() {
   return { status: vi.fn().mockReturnThis(), json: vi.fn() }
 }
-const req = (body: unknown) => ({ body, get: () => 'client-1' }) as any
+const req = (body: unknown) => ({ body, sqUser: { id: 'client-1' } }) as any
 
 beforeEach(() => {
   calls.length = 0

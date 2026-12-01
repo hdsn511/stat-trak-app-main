@@ -2,7 +2,7 @@ import type { Matchup, SuggestionResultSet } from '@/services/api'
 import YesterdayResults from './YesterdayResults'
 import CardRecord from './CardRecord'
 import SuggestionRow, { RowTag } from './SuggestionRow'
-import { ClearStrip, PropTicket, ResultMark } from './PropVisuals'
+import { ClearStrip, ImpliedOddsNote, PropTicket, ResultMark } from './PropVisuals'
 import ModuleCard from './ModuleCard'
 import { EmptyState } from './EntityState'
 
@@ -43,6 +43,8 @@ export type StreakRow = {
   extId?: string | null
   /** Highest Kalshi rung the streak floor still clears. */
   suggested?: number | null
+  /** Last 10 values, oldest first: run/tier rows draw the same bar chart as NBA. */
+  last10?: number[]
 }
 
 interface StreakWatchProps {
@@ -84,7 +86,7 @@ function TierLadder({ tiers }: { tiers: StreakTier[] }) {
 function RunPips({ games }: { games: number }) {
   const pips = Math.min(games, 14)
   return (
-    <div className="flex items-center gap-[3px] w-[160px] h-[34px]">
+    <div className="flex items-center gap-[3px] w-[160px] h-[64px]">
       {Array.from({ length: pips }, (_, i) => (
         <span key={i} className="w-[6px] h-[18px] rounded-[1.5px] bg-[#FF6B3D]" />
       ))}
@@ -99,10 +101,22 @@ function describe(row: StreakRow): { rung: number | null; price?: number | null;
   if (d.kind === 'watch') {
     return { rung: d.rung, price: d.price, depth: `${d.depth} straight`, viz: <ClearStrip values={d.last10} rung={d.rung} /> }
   }
+  const last10 = row.last10 ?? []
   if (d.kind === 'run') {
-    return { rung: d.line, depth: `${d.games} straight`, viz: <RunPips games={d.games} /> }
+    return {
+      rung: d.line,
+      depth: `${d.games} straight`,
+      viz: last10.length ? <ClearStrip values={last10} rung={d.line} /> : <RunPips games={d.games} />,
+    }
   }
   const top = d.tiers[0]
+  if (top && last10.length) {
+    // Tier lines are x.5 (Kalshi style); the rung is the whole number that clears it.
+    const rung = Math.ceil(top.line)
+    let run = 0
+    for (let i = last10.length - 1; i >= 0 && last10[i]! >= rung; i--) run++
+    return { rung, depth: `${run} straight`, viz: <ClearStrip values={last10} rung={rung} /> }
+  }
   return {
     rung: top?.line ?? null,
     depth: top ? `${top.cleared}/${top.of} games` : 'streak',
@@ -122,7 +136,7 @@ export default function StreakWatch({
   return (
     <ModuleCard
       title="STREAK WATCH"
-      headerRight={<CardRecord meta={meta} label="YESTERDAY'S CARD" record={yesterday} />}
+      headerRight={<CardRecord meta={meta} label="YESTERDAY'S RECORD" record={yesterday} />}
       className={`sugg-card ${className}`}
     >
       {rows.length === 0 && <EmptyState label={emptyLabel} compact />}
@@ -156,6 +170,7 @@ export default function StreakWatch({
         )
       })}
       <YesterdayResults league={rows[0]?.league ?? 'nba'} set={results} />
+      <ImpliedOddsNote />
     </ModuleCard>
   )
 }

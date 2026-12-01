@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { sendFeedback, streamMessage, type StreamEvent } from './sportqueryApi'
 
+// The real module builds a Supabase client from env vars the tests don't have.
+vi.mock('@/lib/supabase', () => ({ getAccessToken: async () => 'test-token' }))
+
 function sse(frames: [string, unknown][]): Response {
   const body = frames.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('')
   return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } })

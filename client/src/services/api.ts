@@ -81,6 +81,9 @@ export interface GameStat {
   rebounds: number
   assists: number
   threes: number
+  threesAttempted?: number | null
+  fgm?: number | null
+  fga?: number | null
   fouls: number
   minutes: number
 }
@@ -281,6 +284,8 @@ export interface PlayerStreakRow {
   /** MLB: opposing-starter matchup flag (good = weak arm, tough = ace). */
   matchup?: { tier: 'good' | 'tough'; label: string } | null
   rolling_avg: number       // average over the 10-game window
+  /** Last 10 played values, oldest first. */
+  last10?: number[]
   games_used: number        // NBA: always 10; MLB: games available in window
   /** For MLB, league_rank is the opposing starter's quality_rank (1=best). */
   opponent: { team: string; league_rank: number | null } | null
@@ -372,6 +377,17 @@ export interface TeamRef {
   name: string
 }
 
+export interface GameProp {
+  market_ticker: string
+  line: number | null
+  implied_prob: number | null
+  prop_type: string
+  entity_id: number | null
+  team_id: number | null
+  stat: string | null
+  player_name: string | null
+}
+
 export interface GameDetail {
   league: string
   game: {
@@ -386,6 +402,10 @@ export interface GameDetail {
     is_completed: boolean
   }
   box_score: { available: boolean; groups: BoxGroup[] }
+  /** Upcoming games: spread and winner lines (absent from older API builds). */
+  props?: GameProp[]
+  /** Sportsbook spread and total (ESPN). Absent unless the API sends it; the score header hides the strip then. */
+  lines?: { provider: string | null; spread_home: number | null; total: number | null } | null
   injury_report: GameInjury[]
   head_to_head: GameH2HEntry[]
   rest: { home_days: number | null; away_days: number | null }
@@ -580,6 +600,8 @@ export interface ProjectsResponse {
     changes: { at: string; kind: 'out' | 'in'; reason: string | null; pick: ProjectPick }[]
   } | null
   games: ProjectGame[]
+  /** Picks that swapped on/off the card today (Eastern). */
+  changes?: (ProjectPick & { change: 'added' | 'removed'; at: string })[]
   upcoming_games: number
 }
 

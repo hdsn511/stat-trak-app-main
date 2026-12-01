@@ -5,7 +5,7 @@ import ModuleCard from '@/ember/components/ModuleCard'
 import { useEntityData } from '@/ember/useEntityData'
 import ScoreHeader from './components/ScoreHeader'
 import BoxScoreTable from './components/BoxScoreTable'
-import { HeadToHead, InjuryList } from './components/SidePanels'
+import { InjuryList } from './components/SidePanels'
 import BestProps from './components/BestProps'
 import Conditions from './components/Conditions'
 import TaleOfTape from './components/TaleOfTape'
@@ -54,8 +54,17 @@ export default function GameView({ data }: GameViewProps) {
   const showLegacyInjuries = !ins && data.injury_report.length > 0
 
   return (
-    <div className="w-full max-w-[1280px] mx-auto flex flex-col gap-[14px] px-8 pt-6 pb-11">
-      <ScoreHeader league={league} game={game} rest={data.rest} />
+    <div className="w-full flex flex-col gap-[14px] px-3 sm:px-4 pt-4 pb-11">
+      <ScoreHeader
+        league={league}
+        game={game}
+        rest={data.rest}
+        lines={data.lines}
+        records={insights.data ? { away: insights.data.away.record, home: insights.data.home.record } : undefined}
+        gameProps={data.props}
+        headToHead={data.head_to_head}
+        winnerPrice={projectGame?.winner ?? null}
+      />
 
       {upcoming && ins && <Conditions insights={ins} />}
 
@@ -68,15 +77,16 @@ export default function GameView({ data }: GameViewProps) {
             game={projectGame}
             supported={projects.data?.supported ?? false}
             windowLabel={PROJECTS_WINDOW[league]!}
+            why={{ insights: ins ?? null, lines: data.lines, rest: data.rest, home: home.abbreviation, away: away.abbreviation }}
           />
         )
       )}
 
       {upcoming && (ins ? (
-        <>
+        <div className="grid gap-[14px] items-stretch xl:grid-cols-2">
           <StreaksTable league={league} insights={ins} />
           <TrendsTable league={league} insights={ins} />
-        </>
+        </div>
       ) : (
         <Pending title="STREAKS & TRENDS" label={insightsLabel} />
       ))}
@@ -94,7 +104,7 @@ export default function GameView({ data }: GameViewProps) {
       )}
 
       {ins ? (
-        <TaleOfTape league={league} insights={ins} home={home} away={away} />
+        <TaleOfTape league={league} insights={ins} home={home} away={away} headToHead={data.head_to_head} />
       ) : (
         <Pending title="TALE OF THE TAPE" label={insightsLabel} />
       )}
@@ -103,15 +113,7 @@ export default function GameView({ data }: GameViewProps) {
         <TeamColumns league={league} away={away} home={home} awayInfo={ins.away} homeInfo={ins.home} />
       )}
 
-      {(showLegacyInjuries || data.head_to_head.length > 0) && (
-        <div
-          className="grid gap-[14px] items-start"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}
-        >
-          {showLegacyInjuries && <InjuryList league={league} injuries={data.injury_report} />}
-          <HeadToHead league={league} entries={data.head_to_head} home={home} away={away} />
-        </div>
-      )}
+      {showLegacyInjuries && <InjuryList league={league} injuries={data.injury_report} />}
     </div>
   )
 }

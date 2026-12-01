@@ -9,11 +9,9 @@ import FeedbackControl from './FeedbackControl'
 import ContextStrip from './ContextStrip'
 import StatusLine from './StatusLine'
 import { applyCandidate } from './disambiguation'
-import { STARTER_QUESTIONS } from './capabilities'
+import { dailyChips } from './suggestions'
 import type { Selection } from './selection'
 import type { AssistantTurn, Turn } from './useSportQuery'
-
-const STARTER_CHIPS = STARTER_QUESTIONS
 
 interface ChatPaneProps {
   turns: Turn[]
@@ -192,7 +190,7 @@ export default function ChatPane({ turns, busy, selection, onAsk, onSelect }: Ch
         <div className="mx-auto" style={{ maxWidth: innerMax }}>
           {turns.length === 0 && (
             <div className="mb-3">
-              <QueryChips chips={STARTER_CHIPS} onSelect={onAsk} variant="dark" />
+              <QueryChips chips={dailyChips()} onSelect={onAsk} variant="dark" />
             </div>
           )}
           <AskBar

@@ -11,7 +11,7 @@
 
 import { supabaseAdmin } from '../config/supabaseAdmin';
 import { LeagueConfig, LeagueSlug, seasonStartFor } from '../config/leagues';
-import { watchConfig } from './nbaWatch';
+import { preseasonGameIds, watchConfig } from './nbaWatch';
 import { ladder } from '../utils/kalshiLadder';
 
 // ── shared helpers ────────────────────────────────────────────────────────────
@@ -369,7 +369,7 @@ async function listedRungs(lg: LeagueConfig, date: string, ids: number[]): Promi
   return out;
 }
 
-const strength = (depth: number, rung: number, avg: number) => Math.min(depth, 10) * Math.min(rung / Math.max(avg, 0.1), 1);
+const strength = (depth: number, rung: number, avg: number) => Math.min(depth, 15) * Math.min(rung / Math.max(avg, 0.1), 1);
 
 function bestRun(values: number[], rungs: Rung[], minDepth: number, minRung = -Infinity) {
   let best: { rung: number; price: number | null; depth: number; s: number } | null = null;
@@ -398,8 +398,8 @@ function matchupFor(lg: LeagueConfig, table: SeasonTable, oppId: number | undefi
   // Same small-sample shrink as the Streak Watch: a few games can't say much.
   const raw = t.against[col]! / lgAvg;
   const factor = 1 + (raw - 1) * (t.games / (t.games + (lg.slug === 'nfl' ? 3 : 8)));
-  // rank 1 = allows the most (the softest matchup), matching the Streak Watch.
-  const rank = table.teamCount + 1 - (table.defRank[col]?.get(oppId) ?? table.teamCount);
+  // rank 1 = allows the least (stingiest), the same convention as the tale of the tape.
+  const rank = table.defRank[col]?.get(oppId) ?? table.teamCount;
   return { factor: Math.round(factor * 1000) / 1000, rank, of: table.teamCount };
 }
 
@@ -739,6 +739,7 @@ export async function buildGameInsights(lg: LeagueConfig, g: GameRow): Promise<G
   const statCols = [...new Set(streakStats.map((s) => s.col))];
   const values = new Map<number, Record<string, number[]>>();
   const lookback = lg.slug === 'nfl' ? 150 : 75;
+  const exhibition = await preseasonGameIds(lg.leagueId, day(g.game_date, -lookback), g.game_date);
   const [listed] = await Promise.all([
     listedRungs(lg, g.game_date, ids),
     (async () => {
@@ -751,6 +752,7 @@ export async function buildGameInsights(lg: LeagueConfig, g: GameRow): Promise<G
             .order('game_date', { ascending: false }).order('game_id').order('player_id')
             .range(from, from + 999));
         for (const r of rows) {
+          if (exhibition.has(r.game_id)) continue;
           const v = values.get(r.player_id) ?? {};
           for (const s of streakStats) {
             if (s.gate && !(Number(r[s.gate]) > 0)) continue;

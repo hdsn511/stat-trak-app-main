@@ -1,6 +1,6 @@
 /**
  * What SportQuery can answer, per sport. Mirrors the tables and columns the
- * model is given in server/src/prompts/sportquery-system.ts — when a stat is
+ * model is given in server/src/sportquery/freeform/catalog.ts — when a stat is
  * added or removed there, update it here so the "what can I ask" panel never
  * promises a number the model can't produce.
  */

@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import FeedbackControl from './FeedbackControl'
 
+// The real module builds a Supabase client from env vars the tests don't have.
+vi.mock('@/lib/supabase', () => ({ getAccessToken: async () => 'test-token' }))
+
 describe('FeedbackControl', () => {
   it('sends a thumbs up immediately', async () => {
     const send = vi.fn().mockResolvedValue(undefined)
